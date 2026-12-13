@@ -1,0 +1,21 @@
+#!/usr/bin/env php
+<?php
+
+// Ackroyd's binary, and the phar's entry point. The first lines are written so that an old PHP
+// can still read them and say what is needed, instead of failing on newer syntax; the phar also
+// runs Box's requirement checker before this.
+// @phpstan-ignore smaller.alwaysFalse (PHPStan knows composer.json's PHP; an older PHP running it doesn't)
+if (PHP_VERSION_ID < 80400) {
+    // @phpstan-ignore theCodingMachineSafe.function (before the autoloader: Safe is not loaded yet)
+    fwrite(STDERR, 'Ackroyd needs PHP 8.4 or newer; this is PHP ' . PHP_VERSION . ".\n");
+    exit(1);
+}
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Ackroyd\Version;
+use Turnout\Console\Console;
+use Turnout\Kernel;
+
+// its own folder booted (inside the phar too), never the one it is run from
+exit(Console::standalone(Kernel::boot(dirname(__DIR__)), 'Ackroyd', Version::running())->run());

@@ -1,0 +1,49 @@
+#!/usr/bin/env php
+<?php
+
+// A stand-in for ssh's control master: opening (`-f -N -M -S <socket> …`) makes the socket (a
+// plain file here) and ends at once, as `ssh -f` does once connected; `-O check` succeeds while
+// the socket is there; `-O exit` removes it. An address containing "refused" fails as an
+// unreachable host does. The arguments of every call are appended to FAKE_SSH_LOG when set.
+
+$args = array_slice($argv, 1);
+$log = getenv('FAKE_SSH_LOG');
+if (is_string($log) && $log !== '') {
+    file_put_contents($log, implode(' ', $args) . "\n", FILE_APPEND);
+}
+$option = static function (string $name) use ($args): ?string {
+    $at = array_search($name, $args, true);
+
+    return $at === false ? null : ($args[$at + 1] ?? null);
+};
+$socket = $option('-S');
+$address = (string) end($args);
+
+switch ($option('-O')) {
+    case 'check':
+        if ($socket !== null && file_exists($socket)) {
+            fwrite(STDERR, "Master running (pid=4242)\n");
+            exit(0);
+        }
+        fwrite(STDERR, "Control socket connect($socket): No such file or directory\n");
+        exit(255);
+    case 'exit':
+        if ($socket !== null && file_exists($socket)) {
+            unlink($socket);
+            fwrite(STDERR, "Exit request sent.\n");
+            exit(0);
+        }
+        fwrite(STDERR, "Control socket connect($socket): No such file or directory\n");
+        exit(255);
+}
+
+if (str_contains($address, 'refused')) {
+    fwrite(STDERR, "ssh: connect to host $address port 22: Connection refused\n");
+    exit(255);
+}
+if ($socket === null || !in_array('-f', $args, true) || !in_array('-M', $args, true)) {
+    fwrite(STDERR, 'fake ssh: expected a control master in the background, got: ' . implode(' ', $args) . "\n");
+    exit(2);
+}
+file_put_contents($socket, 'fake control socket');
+exit(0);

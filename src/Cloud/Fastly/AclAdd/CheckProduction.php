@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ackroyd\Cloud\Fastly\AclAdd;
+
+use Ackroyd\Core\NotPortedYet;
+use Tkotosz\NoThrow\NoThrow;
+
+/**
+ * On a production environment: refused without `--production`, and asked to confirm in a terminal.
+ *
+ * Not ported yet: gives NotPortedYet (PORTING.md).
+ */
+final readonly class CheckProduction
+{
+    // @phpstan-ignore return.unusedType (the type it gives once ported; until then only NotPortedYet)
+    #[NoThrow]
+    public function __invoke(AddAclEntryInput $input): AddAclEntryInput|NotPortedYet
+    {
+        return new NotPortedYet(self::class);
+    }
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/env php
+<?php
+
+// A stand-in for the magento-cloud command line, with made-up answers: ssh-cert:load succeeds,
+// `ssh --pipe` prints an SSH address, and the project "missing" is not found, as the real one
+// says it. Anything else is an error, so a test notices a call it didn't expect.
+
+$args = array_slice($argv, 1);
+$option = static function (string $name) use ($args): ?string {
+    $at = array_search($name, $args, true);
+
+    return $at === false ? null : ($args[$at + 1] ?? null);
+};
+
+if (($args[0] ?? '') === 'ssh-cert:load') {
+    exit(0);
+}
+if (($args[0] ?? '') === 'ssh' && in_array('--pipe', $args, true)) {
+    if ($option('-p') === 'missing') {
+        fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
+        exit(1);
+    }
+    $environment = $option('-e') ?? 'main';
+    $instance = $option('-I');
+    echo ($instance === null ? '' : "$instance.") . "abcdefghijk12-$environment-xyz1234--mymagento@ssh.example.magento.cloud\n";
+    exit(0);
+}
+
+fwrite(STDERR, 'fake magento-cloud: no answer for ' . implode(' ', $args) . "\n");
+exit(2);

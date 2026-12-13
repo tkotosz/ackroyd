@@ -1,0 +1,54 @@
+{
+    "name": "tkotosz/ackroyd",
+    "description": "A command-line toolkit for Adobe Commerce on cloud infrastructure, for developers and their agents",
+    "type": "project",
+    "keywords": [
+        "cli",
+        "cloud",
+        "tunnel",
+        "fastly",
+        "phar"
+    ],
+    "license": "MIT",
+    "require": {
+        "php": ">=8.4",
+        "ext-json": "*",
+        "ext-phar": "*",
+        "nyholm/psr7": "^1.8",
+        "symfony/process": "^8.2",
+        "thecodingmachine/safe": "^3.5",
+        "tkotosz/turnout": "^0.2"
+    },
+    "require-dev": {
+        "phpat/phpat": "^0.12",
+        "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.1",
+        "phpunit/phpunit": "^13.5",
+        "slevomat/coding-standard": "^8.32",
+        "squizlabs/php_codesniffer": "^4.0",
+        "thecodingmachine/phpstan-safe-rule": "^1.5",
+        "tkotosz/turnout-phpstan": "^0.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ackroyd\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ackroyd\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/ackroyd"
+    ],
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": false,
+            "dealerdirect/phpcodesniffer-composer-installer": false
+        }
+    }
+}

@@ -1,0 +1,126 @@
+# Ackroyd's checks, on every push to main and every pull request. Each job's name is a check a
+# branch ruleset can require: rename a job or change the matrix, and update the ruleset with it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Weekly run: an advisory published since composer.lock was written fails the audit
+  schedule:
+    - cron: '0 3 * * 6'
+
+permissions:
+  contents: read
+
+# a new push to a branch or pull request cancels its runs that are still going
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # the tests and PHPStan on every PHP version the phar runs on
+  tests:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      # the versions composer.lock names: what the phar is built from
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      # installing from the lock resolves nothing, so Composer's own blocking of vulnerable
+      # versions doesn't apply: the lock is audited instead
+      - name: Audit the locked dependencies
+        run: composer audit --locked
+
+      - name: Run the unit, port and end-to-end tests
+        run: vendor/bin/phpunit
+
+      - name: Run PHPStan (level max)
+        run: vendor/bin/phpstan analyse --no-progress
+
+  # the phar built with Box, run as a user runs it (tests/EndToEnd/PharTest.php), and its version
+  phar:
+    name: Phar, PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Box takes the version from git: the tag, or the commit
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          ini-values: phar.readonly=0
+          tools: composer:v2, box:4.7.1
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Build the phar and run it
+        run: vendor/bin/phpunit --group phar --fail-on-skipped
+
+      - name: The phar says its version
+        run: php build/ackroyd.phar --version
+
+  style:
+    name: Code style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      # PSR-12 (phpcs.xml.dist); vendor/bin/phpcbf fixes what it reports
+      - name: Run PHP_CodeSniffer
+        run: vendor/bin/phpcs
+
+  mutation:
+    name: Mutation testing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: composer:v2, infection
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Run Infection (the share of covered mutants caught set in infection.json5)
+        run: infection --threads=max --no-progress --show-mutations

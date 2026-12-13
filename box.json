@@ -1,0 +1,9 @@
+{
+    "main": "bin/ackroyd",
+    "output": "build/ackroyd.phar",
+    "force-autodiscovery": true,
+    "directories": [
+        "config"
+    ],
+    "git-version": "version"
+}

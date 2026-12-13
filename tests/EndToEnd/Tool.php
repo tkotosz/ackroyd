@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ackroyd\Tests\EndToEnd;
+
+use Ackroyd\Tests\Folders;
+use Turnout\Testing\CommandLineResult;
+use Turnout\Testing\CommandLines;
+
+/**
+ * Ackroyd run as a user runs it, in a folder of its own: the binary of the checkout, or a built
+ * phar. Its home and the programs it runs are the test's (the fakes).
+ */
+final readonly class Tool
+{
+    /** @param non-empty-list<string> $binary the command running Ackroyd: `[php, bin/ackroyd]` */
+    public function __construct(private array $binary, public string $folder, public string $home)
+    {
+    }
+
+    /**
+     * @param list<string> $arguments
+     * @param array<string, string> $environment on top of the fakes and the home
+     */
+    public function run(array $arguments, array $environment = []): CommandLineResult
+    {
+        return CommandLines::process([...$this->binary, ...$arguments], $this->folder, [
+            'ACKROYD_HOME' => $this->home,
+            'ACKROYD_MAGENTO_CLOUD' => Folders::fake('magento-cloud'),
+            'ACKROYD_SSH' => Folders::fake('ssh'),
+            'ACKROYD_ALLOW' => '',
+            'COLUMNS' => '240',
+            ...$environment,
+        ]);
+    }
+}

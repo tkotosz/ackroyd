@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+use Ackroyd\Cli;
+use Ackroyd\Core\Home;
+use Ackroyd\Core\MagentoCloud;
+use Ackroyd\Core\Policy;
+use Ackroyd\Core\Tunnels;
+use Ackroyd\SelfUpdate\Releases;
+use Ackroyd\SelfUpdate\ThisPhar;
+use Tkotosz\Container\Container;
+use Turnout\Console\Commands;
+use Turnout\Console\Guard;
+use Turnout\Environment;
+
+// What autowiring can't handle: every other class is created from its constructor. Settings come
+// from the environment Ackroyd runs in (a phar has no .env file); none is required.
+return [
+    // the commands, and the policy asked before each one runs (ACKROYD_ALLOW)
+    Commands::class => Cli::class,
+    Guard::class => Policy::class,
+    Policy::class => static fn (Container $c): Policy => new Policy(
+        $c->get(Environment::class)->variable('ACKROYD_ALLOW'),
+    ),
+
+    // the only folder Ackroyd writes to: ACKROYD_HOME, or ~/.ackroyd
+    Home::class => static fn (Container $c): Home => Home::of(
+        $c->get(Environment::class)->variable('ACKROYD_HOME'),
+        $c->get(Environment::class)->variable('HOME'),
+    ),
+
+    // the programs it runs: found on the PATH, or named (the tests name fakes)
+    MagentoCloud::class => static fn (Container $c): MagentoCloud => new MagentoCloud(
+        $c->get(Environment::class)->variable(MagentoCloud::SETTING, 'magento-cloud') ?? 'magento-cloud',
+    ),
+    Tunnels::class => static fn (Container $c): Tunnels => new Tunnels(
+        $c->get(Environment::class)->variable(Tunnels::SETTING, 'ssh') ?? 'ssh',
+        $c->get(Home::class),
+    ),
+
+    // the phar running, which self-update replaces (none from a checkout), and where it reads the
+    // latest release (the tests serve their own)
+    ThisPhar::class => static fn (): ThisPhar => ThisPhar::running(),
+    Releases::class => static fn (Container $c): Releases => new Releases(
+        $c->get(Environment::class)->variable('ACKROYD_RELEASES_URL', Releases::LATEST) ?? Releases::LATEST,
+    ),
+];

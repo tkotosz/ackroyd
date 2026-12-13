@@ -1,0 +1,11 @@
+{
+    // Mutation testing: `infection` changes src/ in small ways and checks that a test fails.
+    // Left (2026-12-14, 99%): the clean-up of a half-downloaded phar (a failed copy leaves none to
+    // remove), Phar::running()'s argument (only the phar tests, run apart, see a phar), the order of
+    // a failed download's error output and output (a test phar writes to one only), and one of the
+    // checks on an asset that the others already reject.
+    "source": {
+        "directories": ["src"]
+    },
+    "minCoveredMsi": 95
+}

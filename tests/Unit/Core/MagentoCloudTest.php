@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ackroyd\Tests\Unit\Core;
+
+use Ackroyd\Core\Error\CloudCallFailed;
+use Ackroyd\Core\Error\ToolMissing;
+use Ackroyd\Core\MagentoCloud;
+use Ackroyd\Core\Target;
+use Ackroyd\Tests\Folders;
+use PHPUnit\Framework\TestCase;
+
+use function Safe\chmod;
+use function Safe\file_put_contents;
+
+/** Running magento-cloud, against a fake of it. */
+final class MagentoCloudTest extends TestCase
+{
+    public function testAnEnvironmentsSshAddress(): void
+    {
+        $address = new MagentoCloud(Folders::fake('magento-cloud'))->sshAddress(new Target('abc', 'staging'));
+
+        self::assertSame('abcdefghijk12-staging-xyz1234--mymagento@ssh.example.magento.cloud', $address);
+    }
+
+    public function testAnInstancesSshAddress(): void
+    {
+        $address = new MagentoCloud(Folders::fake('magento-cloud'))->sshAddress(new Target('abc', 'production', '2'));
+
+        self::assertSame('2.abcdefghijk12-production-xyz1234--mymagento@ssh.example.magento.cloud', $address);
+    }
+
+    public function testAFailureSaysWhatItSaid(): void
+    {
+        $failed = new MagentoCloud(Folders::fake('magento-cloud'))->sshAddress(new Target('missing', 'main'));
+
+        self::assertEquals(
+            new CloudCallFailed('ssh --pipe', 1, "[ProjectNotFoundException]\nSpecified project not found: missing"),
+            $failed,
+        );
+    }
+
+    public function testTheCertificateIsLoaded(): void
+    {
+        self::assertNull(new MagentoCloud(Folders::fake('magento-cloud'))->loadSshCertificate());
+    }
+
+    public function testAMissingBinaryIsSaid(): void
+    {
+        self::assertEquals(
+            new ToolMissing('magento-cloud', '/nowhere/magento-cloud', 'ACKROYD_MAGENTO_CLOUD'),
+            new MagentoCloud('/nowhere/magento-cloud')->sshAddress(new Target()),
+        );
+        self::assertEquals(
+            new ToolMissing('magento-cloud', '/nowhere/magento-cloud', 'ACKROYD_MAGENTO_CLOUD'),
+            new MagentoCloud('/nowhere/magento-cloud')->loadSshCertificate(),
+        );
+    }
+
+    public function testMoreThanOneLineIsNotAnAddress(): void
+    {
+        $script = Folders::make('mc') . '/magento-cloud';
+        file_put_contents($script, "#!/bin/sh\necho one\necho two\n");
+        chmod($script, 0o755);
+
+        $failed = new MagentoCloud($script)->sshAddress(new Target());
+
+        self::assertEquals(new CloudCallFailed('ssh --pipe', 0, "expected one SSH address, got: one\ntwo"), $failed);
+        Folders::remove(dirname($script));
+    }
+
+    public function testATimeoutIsAFailure(): void
+    {
+        $script = Folders::make('mc') . '/magento-cloud';
+        file_put_contents($script, "#!/bin/sh\nsleep 5\n");
+        chmod($script, 0o755);
+
+        $failed = new MagentoCloud($script, timeout: 0.2)->sshAddress(new Target());
+
+        self::assertInstanceOf(CloudCallFailed::class, $failed);
+        self::assertSame(-1, $failed->exitCode);
+        Folders::remove(dirname($script));
+    }
+
+    public function testTheOptionsLeaveOutWhatIsNotGiven(): void
+    {
+        self::assertSame([], new Target()->options());
+        self::assertSame(['-p', 'abc'], new Target('abc', '')->options());
+        self::assertSame(['-p', 'abc', '-e', 'main', '-I', '1'], new Target('abc', 'main', '1')->options());
+    }
+}

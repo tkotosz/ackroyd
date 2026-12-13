@@ -1,0 +1,54 @@
+# Ackroyd
+
+A command-line toolkit (a phar) for Adobe Commerce on cloud infrastructure, built with the Turnout
+framework's console (`tkotosz/turnout`): each command a class making a pipeline of small steps,
+ending in an `Outcome`, every error answered. README.md is for its users; this file is for working
+on it.
+
+## Layout
+
+- `bin/ackroyd`: the binary and the phar's entry point (`Console::standalone()`).
+- `config/services.php`: what autowiring can't do: the commands (`Cli`), the policy (`Guard`), the
+  programs and folder it uses, all from environment variables.
+- `src/Cli.php`: every command, listed by hand.
+- `src/Core/`: what the commands share, knowing no command (phpat checks it): `MagentoCloud`,
+  `Tunnels`, `Home`, `Policy` (the guard: kinds and `ACKROYD_ALLOW`), `Kind`, `ExitCode`,
+  `NotPortedYet`, `Sql/` (the statement rules of `cloud:db:query`).
+- `src/Answer/`: answers to errors several commands share.
+- `src/<Area>/<Command>/`: one folder per command: `<Name>Command`, `<Name>Input`, its steps, its
+  data and errors.
+- `tests/Unit/`, `tests/Ports/Cli/` (each command's pipeline on input objects, its collaborators
+  pointed at the fakes), `tests/EndToEnd/` (the binary, and the phar built with Box: group `phar`),
+  `tests/Fake/` (stand-ins for `magento-cloud`, `ssh` and a release server).
+- `windows/wsl-run.ps1`: runs a command in WSL from Windows, quoting-proof.
+- `COMMANDS.md`: every command and its state. `PORTING.md`: how a command is ported.
+
+## Checks
+
+```sh
+composer install
+vendor/bin/phpunit                    # unit, port and end-to-end tests on the binary
+BOX=/path/to/box.phar vendor/bin/phpunit --group phar   # builds the phar with Box, runs it
+vendor/bin/phpstan analyse            # level max, Turnout's extension, phpat
+vendor/bin/phpcs                      # PSR-12; vendor/bin/phpcbf fixes most of it
+infection --threads=max               # mutation testing, 95% of covered mutants at least
+```
+
+Infection needs a coverage driver (pcov). The phar tests need Box (`box` on the `PATH`, or `BOX`
+naming it; a `.phar` is run with `phar.readonly=0`). CI runs all of it on PHP 8.4 and 8.5.
+
+## Rules
+
+- **Kinds in names:** every command is tagged with one `Kind`; a risky action is a command of its
+  own, never an option. A command without a kind is refused by the policy.
+- **Credentials are never written or printed**, and never kept between runs: read when needed
+  (the Fastly token over SSH), held in memory for the run.
+- **Programs run without a shell**, their arguments as a list.
+- **Only the user's folder is written to** (`ACKROYD_HOME`, `~/.ackroyd`); nothing inside the phar,
+  nothing where it runs (the end-to-end tests check both).
+- **Personal data is printed, not stored:** query results and logs go to the output only, to a
+  file only when an option asks for it.
+- **Fixtures are made up:** captured outputs used in tests are scrubbed of tokens, project IDs,
+  hostnames and personal data.
+- **Names:** no Adobe trademark (or abbreviation of one) in Ackroyd's name, binary or package;
+  "for Adobe Commerce" in a description.
