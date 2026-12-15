@@ -57,6 +57,54 @@ final readonly class MagentoCloud
     }
 
     /**
+     * The same command run on several instances at once, each over its own `magento-cloud ssh`.
+     *
+     * @param list<Target> $targets
+     * @return list<string|CloudCallFailed|ToolMissing> what each printed, in the targets' order
+     */
+    public function runOnEach(array $targets, string $command): array
+    {
+        $started = [];
+        foreach ($targets as $target) {
+            $arguments = ['ssh', '--no-interaction', ...$target->options(), '--', $command];
+            $started[] = [$this->start($arguments), $arguments];
+        }
+
+        return array_map(
+            fn (array $run): string|CloudCallFailed|ToolMissing
+                => $run[0] instanceof Process ? $this->finish($run[0], $run[1]) : $run[0],
+            $started,
+        );
+    }
+
+    /**
+     * Every instance of the environment (`ssh --all --pipe`): one target per node of a Pro
+     * cluster (its instance set), or the target as it is when the environment has one node. With
+     * an instance given, only that one.
+     *
+     * @return list<Target>|CloudCallFailed|ToolMissing
+     */
+    public function instances(Target $target): array|CloudCallFailed|ToolMissing
+    {
+        if ($target->instance !== null && $target->instance !== '') {
+            return [$target];
+        }
+        $ran = $this->run(['ssh', '--all', '--pipe', '--no-interaction', ...$target->options()]);
+        if (!is_string($ran)) {
+            return $ran;
+        }
+        $instances = [];
+        foreach (explode("\n", $ran) as $address) {
+            $prefix = strstr($address, '.', true);
+            if ($prefix !== false && ctype_digit($prefix)) {
+                $instances[] = new Target($target->project, $target->environment, $prefix);
+            }
+        }
+
+        return $instances === [] ? [$target] : $instances;
+    }
+
+    /**
      * An environment's type, as the API says it: `production`, `staging` or `development`
      * (`environment:info type`). It is the environment's, not an instance's: the instance is left out.
      */
@@ -93,9 +141,29 @@ final readonly class MagentoCloud
      */
     private function run(array $arguments): string|CloudCallFailed|ToolMissing
     {
+        $process = $this->start($arguments);
+
+        return $process instanceof Process ? $this->finish($process, $arguments) : $process;
+    }
+
+    /** @param list<string> $arguments */
+    private function start(array $arguments): Process|CloudCallFailed
+    {
         $process = new Process([$this->binary, ...$arguments], timeout: $this->timeout);
         try {
-            $process->run();
+            $process->start();
+        } catch (ExceptionInterface $failed) {
+            return new CloudCallFailed(implode(' ', $arguments), -1, $failed->getMessage());
+        }
+
+        return $process;
+    }
+
+    /** @param list<string> $arguments */
+    private function finish(Process $process, array $arguments): string|CloudCallFailed|ToolMissing
+    {
+        try {
+            $process->wait();
         } catch (ExceptionInterface $failed) {
             return new CloudCallFailed(implode(' ', $arguments), -1, $failed->getMessage());
         }

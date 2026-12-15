@@ -19,10 +19,6 @@ use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryCommand;
 use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryInput;
 use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyCommand;
 use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyInput;
-use Ackroyd\Cloud\Logs\ShowLogsCommand;
-use Ackroyd\Cloud\Logs\ShowLogsInput;
-use Ackroyd\Cloud\Logs\ShowReportCommand;
-use Ackroyd\Cloud\Logs\ShowReportInput;
 use Ackroyd\Core\NotPortedYet;
 use Ackroyd\Core\Sql\Statement;
 use Ackroyd\Core\Sql\Statements;
@@ -66,8 +62,6 @@ final class SkeletonCommandsTest extends TestCase
             new RemoveAclEntryInput('allowlist', '192.0.2.1'),
             'ReadFastlyCredentials',
         ];
-        yield 'cloud:logs' => [ShowLogsCommand::class, new ShowLogsInput('exception', follow: true), 'FindLogFiles'];
-        yield 'cloud:logs:report' => [ShowReportCommand::class, new ShowReportInput('1234567890'), 'FindReportNode'];
         yield 'mesh:logs' => [ShowMeshLogsCommand::class, new ShowMeshLogsInput(ray: 'abc'), 'UseAioLogin'];
         yield 'appbuilder:logs' => [
             ShowActivationsCommand::class,
