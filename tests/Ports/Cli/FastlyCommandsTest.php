@@ -61,12 +61,32 @@ final class FastlyCommandsTest extends TestCase
         );
     }
 
-    public function testOneSubroutineOfAGivenVersionIsPrinted(): void
+    public function testOneSubroutineOfANamedVersionIsPrintedThatVersionSaidActive(): void
     {
         self::assertEquals(
             Outcome::text('sub vcl_hash {', '  set req.hash += req.url;', '  return(hash);', '}')
-                ->with(Tone::Note, 'Version 12: vcl_hash, from its generated VCL.'),
+                ->with(Tone::Note, 'Version 12 (active): vcl_hash, from its generated VCL.'),
             $this->vcl(new ShowVclInput('abc', 'tokensfile', fastlyVersion: 12, sub: 'vcl_hash')),
+        );
+    }
+
+    public function testANamedVersionThatIsNotActiveIsNotSaidActive(): void
+    {
+        self::assertEquals(
+            Outcome::text('sub vcl_recv {', '}')->with(Tone::Note, 'Version 11: its generated VCL.'),
+            $this->vcl(new ShowVclInput('abc', 'staging', fastlyVersion: 11)),
+        );
+    }
+
+    public function testANegativeVersionCountsBackFromTheLatest(): void
+    {
+        self::assertEquals(
+            $this->vcl(new ShowVclInput('abc', 'staging', fastlyVersion: 11)),
+            $this->vcl(new ShowVclInput('abc', 'staging', fastlyVersion: -3)),
+        );
+        self::assertEquals(
+            Outcome::failure('No version -4: the service has 3 versions.')->exitingWith(ExitCode::NOT_FOUND),
+            $this->vcl(new ShowVclInput('abc', 'staging', fastlyVersion: -4)),
         );
     }
 
@@ -146,11 +166,11 @@ final class FastlyCommandsTest extends TestCase
     {
         yield 'a diff not two versions' => [
             new ShowVclInput(diff: '11-12'),
-            ['diff' => 'two versions: <from>..<to>, e.g. 225..230 or =-2..-1'],
+            ['diff' => 'two versions: <from>..<to>, e.g. 225..230 or --diff=-2..-1'],
         ];
         yield 'a diff of three' => [
             new ShowVclInput(diff: '1..2..3'),
-            ['diff' => 'two versions: <from>..<to>, e.g. 225..230 or =-2..-1'],
+            ['diff' => 'two versions: <from>..<to>, e.g. 225..230 or --diff=-2..-1'],
         ];
         yield 'a diff with a version and snippets' => [
             new ShowVclInput(fastlyVersion: 3, snippets: 'x', diff: '1..2'),
@@ -195,6 +215,16 @@ final class FastlyCommandsTest extends TestCase
             )->exitingWith(ExitCode::FASTLY_FAILED),
             $outcome,
         );
+    }
+
+    public function testFastlyNotAnsweringIsSaid(): void
+    {
+        // the port tests' own Fastly: a closed local port
+        $outcome = Run::command(ShowVclCommand::class, new ShowVclInput('abc', 'staging'), $this->home);
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(ExitCode::FASTLY_FAILED, $outcome->code);
+        self::assertSame('Fastly did not answer GET /service/svc123/details.', $outcome->messages[0]->lines[0]);
     }
 
     public function testAVersionThatDoesntExistIsFastlysFailure(): void

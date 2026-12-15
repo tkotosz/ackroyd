@@ -49,7 +49,7 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:rabbitmq:open` | tunnel | RabbitMQ's admin page forwarded to a local port, its login checked (printed with `--show-login`); run again, it uses the open tunnel again |
 | `cloud:tunnel:list` | read | The tunnels Ackroyd started, and whether each is up |
 | `cloud:tunnel:close` | tunnel | Closes one tunnel, or all of them |
-| `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`), or Fastly's diff between versions (`--diff`) |
+| `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`: give an empty one, files already there are overwritten or left), or Fastly's diff between versions (`--diff`); a negative version counts back from the latest |
 | `cloud:fastly:versions` | read | The Fastly service's latest versions: active, locked, updated, comment |
 | `cloud:fastly:purge` | write | Purges a URL, a surrogate key, or everything |
 | `cloud:fastly:acl:list` | read | An edge ACL's entries |
@@ -118,7 +118,7 @@ the data and every message goes to the error output, so a program reads one and 
 | 5 | `magento-cloud` or `ssh` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
-| 8 | Not found (a tunnel's id, an environment's RabbitMQ) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ or Fastly, a Fastly version or subroutine) |
 | 9 | The database statement breaks a rule of `cloud:db:query` |
 | 10 | `self-update` could not update the phar |
 | 11 | Fastly's API failed: the token rejected, no such version |

@@ -22,7 +22,7 @@ final readonly class CheckOptions
             $from = filter_var($versions[0], FILTER_VALIDATE_INT);
             $to = filter_var($versions[1] ?? '', FILTER_VALIDATE_INT);
             if (count($versions) !== 2 || $from === false || $to === false) {
-                return new BadVclOptions(['diff' => 'two versions: <from>..<to>, e.g. 225..230 or =-2..-1']);
+                return new BadVclOptions(['diff' => 'two versions: <from>..<to>, e.g. 225..230 or --diff=-2..-1']);
             }
             $others = array_filter([
                 'fastly-version' => $input->fastlyVersion !== null,

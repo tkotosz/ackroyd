@@ -26,6 +26,7 @@ $answers = [
         ],
     ],
     '/service/svc123/version/12/generated_vcl' => ['content' => $vcl],
+    '/service/svc123/version/11/generated_vcl' => ['content' => "sub vcl_recv {\n}\n"],
     '/service/svc123/version/12/snippet' => [
         ['id' => 'snip1', 'name' => 'block list', 'dynamic' => '0', 'type' => 'recv', 'priority' => '50',
             'content' => "if (client.ip ~ blocked) { error 403; }\n"],

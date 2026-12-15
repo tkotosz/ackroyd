@@ -9,9 +9,10 @@ use Ackroyd\Core\Fastly\FastlyApi;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * The version to read: `--fastly-version`, else the active one (the service's details). A diff's
- * versions are its own; a negative one counts back from the latest (-1 is the latest), resolved
- * here from the service's versions: Fastly's API answers 404 to a negative number.
+ * The version to read: `--fastly-version`, else the active one; and a diff's two versions. A
+ * negative number counts back from the latest (-1 is the latest), resolved here from the
+ * service's versions: Fastly's API answers 404 to one. Only a diff of two positive versions needs
+ * no list.
  */
 final readonly class FindVersion
 {
@@ -23,38 +24,50 @@ final readonly class FindVersion
     public function __invoke(FastlyService $service): VclVersion|FastlyFailed|NotInVcl
     {
         $request = $service->request;
-        $given = $request->input->fastlyVersion;
         $from = $request->diffFrom;
         $to = $request->diffTo;
         $isDiff = $from !== null && $to !== null;
-        if ($given !== null || ($isDiff && $from > 0 && $to > 0)) {
-            return new VclVersion($service, $given ?? 0, false, $from, $to);
+        if ($isDiff && $from > 0 && $to > 0) {
+            return new VclVersion($service, 0, false, $from, $to);
         }
         $details = $this->api->get($service->credentials, '/details');
         if ($details instanceof FastlyFailed) {
             return $details;
         }
+        $numbers = self::numbers($details);
         if ($isDiff) {
-            $numbers = self::numbers($details);
-            $resolved = [];
-            foreach ([$from, $to] as $number) {
-                $at = $number < 0 ? count($numbers) + $number : null;
-                $resolved[] = $at === null ? $number : ($numbers[$at] ?? null);
-                if (end($resolved) === null) {
-                    return new NotInVcl("No version $number: the service has " . count($numbers) . ' versions.');
-                }
-            }
+            $resolvedFrom = self::resolve($from, $numbers);
+            $resolvedTo = self::resolve($to, $numbers);
 
-            return new VclVersion($service, 0, false, (int) $resolved[0], (int) $resolved[1]);
+            return is_int($resolvedFrom) && is_int($resolvedTo)
+                ? new VclVersion($service, 0, false, $resolvedFrom, $resolvedTo)
+                : ($resolvedFrom instanceof NotInVcl ? $resolvedFrom : $resolvedTo);
         }
         $active = $details['active_version'] ?? null;
-        $number = is_array($active) ? ($active['number'] ?? null) : null;
+        $activeNumber = is_array($active) && is_int($active['number'] ?? null) ? $active['number'] : null;
+        $given = $request->input->fastlyVersion;
+        if ($given === null) {
+            return $activeNumber === null
+                ? new NotInVcl(
+                    'The service has no active version: --fastly-version picks one (cloud:fastly:versions lists them).',
+                )
+                : new VclVersion($service, $activeNumber, true);
+        }
+        $number = self::resolve($given, $numbers);
 
-        return is_int($number)
-            ? new VclVersion($service, $number, true)
-            : new NotInVcl(
-                'The service has no active version: --fastly-version picks one (cloud:fastly:versions lists them).',
-            );
+        return is_int($number) ? new VclVersion($service, $number, $number === $activeNumber) : $number;
+    }
+
+    /** @param list<int> $numbers oldest first */
+    #[NoThrow]
+    private static function resolve(int $version, array $numbers): int|NotInVcl
+    {
+        if ($version >= 0) {
+            return $version;
+        }
+
+        return $numbers[count($numbers) + $version]
+            ?? new NotInVcl("No version $version: the service has " . count($numbers) . ' versions.');
     }
 
     /**
