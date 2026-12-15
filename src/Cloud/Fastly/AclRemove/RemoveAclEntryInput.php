@@ -8,7 +8,7 @@ use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\Option;
 use Tkotosz\NoThrow\NoThrow;
 
-/** `cloud:fastly:acl:remove <acl> <ip> [--project] [--environment] [--production]` */
+/** `cloud:fastly:acl:remove <acl> <ip> [--project] [--environment] [--allow-production]` */
 final readonly class RemoveAclEntryInput
 {
     #[NoThrow]
@@ -21,8 +21,8 @@ final readonly class RemoveAclEntryInput
         public ?string $project = null,
         #[Option('The environment (when not given: the folder\'s branch)', shortcut: 'e')]
         public ?string $environment = null,
-        #[Option('Allow it on a production environment (asks to confirm in a terminal)')]
-        public bool $production = false,
+        #[Option('Go on on a production environment without asking (for scripts and agents)')]
+        public bool $allowProduction = false,
     ) {
     }
 }

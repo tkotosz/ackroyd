@@ -25,8 +25,6 @@ use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowLogsInput;
 use Ackroyd\Cloud\Logs\ShowReportCommand;
 use Ackroyd\Cloud\Logs\ShowReportInput;
-use Ackroyd\Cloud\RabbitMq\OpenRabbitMqCommand;
-use Ackroyd\Cloud\RabbitMq\OpenRabbitMqInput;
 use Ackroyd\Core\NotPortedYet;
 use Ackroyd\Core\Sql\Statement;
 use Ackroyd\Core\Sql\Statements;
@@ -50,15 +48,10 @@ final class SkeletonCommandsTest extends TestCase
     /** @return iterable<string, array{class-string, object, string}> */
     public static function skeletons(): iterable
     {
-        yield 'cloud:rabbitmq:open' => [
-            OpenRabbitMqCommand::class,
-            new OpenRabbitMqInput('abc', 'main', true),
-            'FindRabbitMq',
-        ];
         yield 'cloud:fastly:vcl' => [ShowVclCommand::class, new ShowVclInput(diff: '12..14'), 'ReadFastlyCredentials'];
         yield 'cloud:fastly:purge' => [
             PurgeFastlyCommand::class,
-            new PurgeFastlyInput(all: true, production: true),
+            new PurgeFastlyInput(all: true, allowProduction: true),
             'ReadFastlyCredentials',
         ];
         yield 'cloud:fastly:acl:list' => [

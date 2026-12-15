@@ -9,10 +9,10 @@ Mesh and App Builder logs.
 Ackroyd builds on the official `magento-cloud` command line and borrows its login: it has none of
 its own, and never writes or prints a credential.
 
-> **Status:** a skeleton. `cloud:proxy:open`, `cloud:tunnel:list`, `cloud:tunnel:close` and
-> `self-update` work; `cloud:db:query` checks statements but doesn't run them yet; every other
-> command is named, with its options, and answers "not ported yet". [COMMANDS.md](COMMANDS.md)
-> says where each one is.
+> **Status:** a skeleton. `cloud:proxy:open`, `cloud:proxy:run`, `cloud:rabbitmq:open`,
+> `cloud:tunnel:list`, `cloud:tunnel:close` and `self-update` work; `cloud:db:query` checks
+> statements but doesn't run them yet; every other command is named, with its options, and answers
+> "not ported yet". [COMMANDS.md](COMMANDS.md) says where each one is.
 
 Ackroyd is an independent project, not made or endorsed by Adobe. Adobe and Adobe Commerce are
 trademarks of Adobe.
@@ -43,8 +43,9 @@ does, and leave them out to use the project and branch of the folder they run in
 
 | Command | Kind | What it does |
 |---|---|---|
-| `cloud:proxy:open` | tunnel | A SOCKS proxy through an environment, in the background, on a free local port |
-| `cloud:rabbitmq:open` | tunnel | RabbitMQ's admin page forwarded to a local port, with its login |
+| `cloud:proxy:open` | tunnel | A SOCKS proxy through an environment, in the background, on a free (or `--port`) local port, with its egress IP; run again, it uses the open proxy again |
+| `cloud:proxy:run` | exec | Runs a command with a proxy through an environment in `ALL_PROXY`, closes the proxy, exits with the command's exit code |
+| `cloud:rabbitmq:open` | tunnel | RabbitMQ's admin page forwarded to a local port, its login checked (printed with `--show-login`); run again, it uses the open tunnel again |
 | `cloud:tunnel:list` | read | The tunnels Ackroyd started, and whether each is up |
 | `cloud:tunnel:close` | tunnel | Closes one tunnel, or all of them |
 | `cloud:fastly:vcl` | read | The active version's generated VCL, its snippets, or a diff |
@@ -60,16 +61,26 @@ does, and leave them out to use the project and branch of the folder they run in
 
 ```text
 $ ackroyd cloud:proxy:open -p abcdefghijk12 -e staging
- ---------- ------- --------------- ------------- -------
-  id         kind    project         environment   port
- ---------- ------- --------------- ------------- -------
-  9e931ba5   proxy   abcdefghijk12   staging       41080
- ---------- ------- --------------- ------------- -------
+ ---------- ------- --------------- ------------- ------- --------------------------- -------------
+  id         kind    project         environment   port    proxy                       egress
+ ---------- ------- --------------- ------------- ------- --------------------------- -------------
+  9e931ba5   proxy   abcdefghijk12   staging       41080   socks5h://127.0.0.1:41080   203.0.113.7
+ ---------- ------- --------------- ------------- ------- --------------------------- -------------
 
  ! [NOTE] A SOCKS proxy on 127.0.0.1:41080, through …
- !        curl --socks5-hostname 127.0.0.1:41080 https://example.com/
+ !        Point a tool at it: export ALL_PROXY=socks5h://127.0.0.1:41080 NO_PROXY=localhost,127.0.0.1
+ !        (curl, PHP, git and Python read ALL_PROXY; Node's fetch does not)
  !        Close it with: ackroyd cloud:tunnel:close 9e931ba5
+
+$ ackroyd cloud:proxy:run -p abcdefghijk12 -e staging -- curl -s https://api.ipify.org
+203.0.113.7
+ ! [NOTE] Ran curl -s https://api.ipify.org through … (egress IP 203.0.113.7), with
+ !        ALL_PROXY=socks5h://127.0.0.1:43517: exit code 0.
+ !        The proxy is closed.
 ```
+
+The egress IP is asked through the proxy from `ACKROYD_IP_CHECK_URL` (a page that answers with the
+caller's IP); when that fails, a warning says so and the proxy is used anyway.
 
 Every command takes `--format text|csv|json`. With `csv` or `json` the standard output holds only
 the data and every message goes to the error output, so a program reads one and checks the other.
@@ -77,16 +88,21 @@ the data and every message goes to the error output, so a program reads one and 
 ## For agents
 
 - **Kinds:** every command is `read` (changes nothing), `tunnel` (opens network access, changes
-  nothing remotely) or `write`. A risky action is always a command of its own
-  (`cloud:fastly:purge` beside `cloud:fastly:vcl`), never an option, so an agent's settings can
-  allow commands by their names.
+  nothing remotely), `write`, or `exec` (runs a command it is given: `cloud:proxy:run`). A risky
+  action is always a command of its own (`cloud:fastly:purge` beside `cloud:fastly:vcl`), never an
+  option, so an agent's settings can allow commands by their names.
+- **`exec` is a shell:** allowing `ackroyd cloud:proxy:run` lets an agent run any command through
+  it (`… -- rm -rf ~`). Allow it only as you would allow the commands it runs, or not at all:
+  `ACKROYD_ALLOW=read,tunnel` refuses it.
 - **Use allowlists, not denylists:** allow `ackroyd cloud:tunnel:list`, `ackroyd cloud:db:query`,
   … by prefix. Options may come before the command's name (`ackroyd -n cloud:fastly:purge`), which
   slips past a denylist.
 - **`ACKROYD_ALLOW`:** a comma-separated list of kinds (`read,tunnel`). Any other kind is refused
   before it runs, with exit code 3. A guardrail: the real boundary is the account the agent uses.
-- **Production is a separate step:** a `write` command on an environment whose type is
-  production needs `--production`, and asks to confirm in a terminal.
+- **Production is a separate step:** a command that works on an environment whose type is
+  production (the API's word, not the environment's name) asks to confirm in a terminal. Without
+  a terminal (an agent, a script, `-n`) it is refused unless `--allow-production` is given. The
+  tunnel commands have it; the `write` commands will.
 
 ### Exit codes
 
@@ -95,12 +111,12 @@ the data and every message goes to the error output, so a program reads one and 
 | 0 | Done |
 | 1 | Failed (the message says why) |
 | 2 | Used wrongly: a missing argument, a value of the wrong type |
-| 3 | Refused: `ACKROYD_ALLOW` leaves the kind out |
+| 3 | Refused: `ACKROYD_ALLOW` leaves the kind out, or a production environment was not confirmed |
 | 4 | Not ported yet |
 | 5 | `magento-cloud` or `ssh` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment |
-| 7 | A tunnel could not be opened or closed |
-| 8 | Not found (a tunnel's id) |
+| 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ) |
 | 9 | The database statement breaks a rule of `cloud:db:query` |
 | 10 | `self-update` could not update the phar |
 | 130 | Stopped with Ctrl+C |
@@ -131,6 +147,8 @@ All optional, read from the environment:
 | `ACKROYD_HOME` | Ackroyd's own folder; `~/.ackroyd` when unset |
 | `ACKROYD_MAGENTO_CLOUD` | The `magento-cloud` to run; found on the `PATH` when unset |
 | `ACKROYD_SSH` | The `ssh` to run; found on the `PATH` when unset |
+| `ACKROYD_IP_CHECK_URL` | The page asked for the egress IP through a proxy; `https://api.ipify.org` when unset |
+| `ACKROYD_BROWSER` | The program `--browser` opens a page with; `open` on macOS, `xdg-open` elsewhere, when unset |
 
 Ackroyd writes only to its own folder: the tunnels it started (`tunnels/`), nothing else.
 

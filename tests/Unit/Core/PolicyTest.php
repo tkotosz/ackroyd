@@ -72,7 +72,7 @@ final class PolicyTest extends TestCase
 
         self::assertEquals(
             Outcome::failure(
-                'ACKROYD_ALLOW names "admin", which is not a kind (read, tunnel, write)',
+                'ACKROYD_ALLOW names "admin", which is not a kind (read, tunnel, write, exec)',
             )->exitingWith(ExitCode::REFUSED),
             $outcome,
         );
@@ -84,7 +84,7 @@ final class PolicyTest extends TestCase
 
         self::assertEquals(
             Outcome::failure(
-                'x:y says no kind (read, tunnel or write), so it is not run',
+                'x:y says no kind (read, tunnel, write or exec), so it is not run',
             )->exitingWith(ExitCode::REFUSED),
             $outcome,
         );

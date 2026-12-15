@@ -7,7 +7,7 @@ namespace Ackroyd\Cloud\Fastly\Purge;
 use Symfony\Component\Console\Attribute\Option;
 use Tkotosz\NoThrow\NoThrow;
 
-/** `cloud:fastly:purge [--project] [--environment] [--url] [--key] [--all] [--production]` */
+/** `cloud:fastly:purge [--project] [--environment] [--url] [--key] [--all] [--allow-production]` */
 final readonly class PurgeFastlyInput
 {
     #[NoThrow]
@@ -22,8 +22,8 @@ final readonly class PurgeFastlyInput
         public ?string $key = null,
         #[Option('Purge everything')]
         public bool $all = false,
-        #[Option('Allow it on a production environment (asks to confirm in a terminal)')]
-        public bool $production = false,
+        #[Option('Go on on a production environment without asking (for scripts and agents)')]
+        public bool $allowProduction = false,
     ) {
     }
 }

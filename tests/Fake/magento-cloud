@@ -2,8 +2,11 @@
 <?php
 
 // A stand-in for the magento-cloud command line, with made-up answers: ssh-cert:load succeeds,
-// `ssh --pipe` prints an SSH address, and the project "missing" is not found, as the real one
-// says it. Anything else is an error, so a test notices a call it didn't expect.
+// `ssh --pipe` prints an SSH address, `environment:info type` the environment's type (production
+// for "production", staging for "staging…", development otherwise), `environment:relationships
+// --property rabbitmq.0.<key>` a RabbitMQ's host and login (none for the project "norabbit", a
+// wrong password for "badlogin"), and the project "missing" is not found, as the real one says it.
+// Anything else is an error, so a test notices a call it didn't expect.
 
 $args = array_slice($argv, 1);
 $option = static function (string $name) use ($args): ?string {
@@ -13,6 +16,45 @@ $option = static function (string $name) use ($args): ?string {
 };
 
 if (($args[0] ?? '') === 'ssh-cert:load') {
+    exit(0);
+}
+if (($args[0] ?? '') === 'environment:info' && in_array('type', $args, true)) {
+    if (in_array('-I', $args, true)) {
+        fwrite(STDERR, "\n  [Symfony\\Component\\Console\\Exception\\RuntimeException]\n  The \"-I\" option does not exist.\n\n");
+        exit(1);
+    }
+    if ($option('-p') === 'missing') {
+        fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
+        exit(1);
+    }
+    $environment = $option('-e') ?? 'main';
+    echo match (true) {
+        $environment === 'production' => 'production',
+        str_starts_with($environment, 'staging') => 'staging',
+        default => 'development',
+    }, "\n";
+    exit(0);
+}
+if (($args[0] ?? '') === 'environment:relationships') {
+    $property = (string) $option('--property');
+    if (in_array('-I', $args, true)) {
+        fwrite(STDERR, "\n  [Symfony\\Component\\Console\\Exception\\RuntimeException]\n  The \"-I\" option does not exist.\n\n");
+        exit(1);
+    }
+    if ($option('-p') === 'missing') {
+        fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
+        exit(1);
+    }
+    $rabbitMq = [
+        'rabbitmq.0.host' => 'localhost',
+        'rabbitmq.0.username' => 'mymagento',
+        'rabbitmq.0.password' => $option('-p') === 'badlogin' ? 'not-the-password' : 'made-up-password',
+    ];
+    if ($option('-p') === 'norabbit' || !isset($rabbitMq[$property])) {
+        fwrite(STDERR, "\n  [InvalidArgumentException]\n  Property not found: $property\n\n");
+        exit(1);
+    }
+    echo $rabbitMq[$property] . "\n";
     exit(0);
 }
 if (($args[0] ?? '') === 'ssh' && in_array('--pipe', $args, true)) {

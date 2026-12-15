@@ -10,7 +10,10 @@ namespace Ackroyd\Core;
  */
 final class ExitCode
 {
-    /** `ACKROYD_ALLOW` leaves the command's kind out, or names a kind that doesn't exist */
+    /**
+     * `ACKROYD_ALLOW` leaves the command's kind out, or names a kind that doesn't exist; or a
+     * production environment was not confirmed
+     */
     public const int REFUSED = 3;
 
     /** the command, or one of its steps, is not ported yet (PORTING.md) */
@@ -22,10 +25,10 @@ final class ExitCode
     /** `magento-cloud` failed: not logged in, no such project or environment, … */
     public const int CLOUD_FAILED = 6;
 
-    /** a tunnel could not be opened or closed */
+    /** a tunnel could not be opened or closed, or what it leads to did not answer */
     public const int TUNNEL_FAILED = 7;
 
-    /** what was named (a tunnel) does not exist */
+    /** what was named (a tunnel) or needed (an environment's RabbitMQ) does not exist */
     public const int NOT_FOUND = 8;
 
     /** the database statement breaks a rule of `cloud:db:query` */

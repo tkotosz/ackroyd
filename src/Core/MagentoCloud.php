@@ -48,6 +48,37 @@ final readonly class MagentoCloud
     }
 
     /**
+     * An environment's type, as the API says it: `production`, `staging` or `development`
+     * (`environment:info type`). It is the environment's, not an instance's: the instance is left out.
+     */
+    public function environmentType(Target $target): string|CloudCallFailed|ToolMissing
+    {
+        $environment = new Target($target->project, $target->environment);
+        $ran = $this->run(['environment:info', 'type', '--no-interaction', ...$environment->options()]);
+
+        return is_string($ran) ? trim($ran) : $ran;
+    }
+
+    /**
+     * One property of an environment's relationships (`environment:relationships --property
+     * rabbitmq.0.host`), as it printed it; null when the environment has no such property. It may
+     * be a credential: kept in memory only. Relationships are the environment's, not an
+     * instance's: the target's instance is left out.
+     */
+    public function relationship(Target $target, string $property): string|null|CloudCallFailed|ToolMissing
+    {
+        $environment = new Target($target->project, $target->environment);
+        $ran = $this->run(
+            ['environment:relationships', '--property', $property, '--no-interaction', ...$environment->options()],
+        );
+        if ($ran instanceof CloudCallFailed && str_contains($ran->said, "Property not found: $property")) {
+            return null;
+        }
+
+        return is_string($ran) ? rtrim($ran, "\r\n") : $ran;
+    }
+
+    /**
      * @param list<string> $arguments
      * @return string|CloudCallFailed|ToolMissing what it printed on its output, or why it failed
      */

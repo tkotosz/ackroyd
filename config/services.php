@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Ackroyd\Cli;
+use Ackroyd\Core\Browser;
+use Ackroyd\Core\EgressIp;
 use Ackroyd\Core\Home;
 use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\Policy;
@@ -37,6 +39,12 @@ return [
     Tunnels::class => static fn (Container $c): Tunnels => new Tunnels(
         $c->get(Environment::class)->variable(Tunnels::SETTING, 'ssh') ?? 'ssh',
         $c->get(Home::class),
+    ),
+    Browser::class => static fn (Container $c): Browser => new Browser(
+        $c->get(Environment::class)->variable(Browser::SETTING, Browser::default()) ?? Browser::default(),
+    ),
+    EgressIp::class => static fn (Container $c): EgressIp => new EgressIp(
+        $c->get(Environment::class)->variable(EgressIp::SETTING, EgressIp::DEFAULT) ?? EgressIp::DEFAULT,
     ),
 
     // the phar running, which self-update replaces (none from a checkout), and where it reads the

@@ -46,6 +46,31 @@ final class MagentoCloudTest extends TestCase
         self::assertNull(new MagentoCloud(Folders::fake('magento-cloud'))->loadSshCertificate());
     }
 
+    public function testAnEnvironmentsTypeIsAskedWithoutTheInstance(): void
+    {
+        $magentoCloud = new MagentoCloud(Folders::fake('magento-cloud'));
+
+        self::assertSame('production', $magentoCloud->environmentType(new Target('abc', 'production', '2')));
+        self::assertSame('staging', $magentoCloud->environmentType(new Target('abc', 'staging2')));
+        self::assertSame('development', $magentoCloud->environmentType(new Target('abc', 'integration')));
+    }
+
+    public function testARelationshipsPropertyIsReadForTheEnvironmentNotTheInstance(): void
+    {
+        $magentoCloud = new MagentoCloud(Folders::fake('magento-cloud'));
+
+        self::assertSame('localhost', $magentoCloud->relationship(new Target('abc', 'main', '2'), 'rabbitmq.0.host'));
+        self::assertNull($magentoCloud->relationship(new Target('norabbit', 'main'), 'rabbitmq.0.host'));
+        self::assertEquals(
+            new CloudCallFailed(
+                'environment:relationships --property',
+                1,
+                "[ProjectNotFoundException]\nSpecified project not found: missing",
+            ),
+            $magentoCloud->relationship(new Target('missing', 'main'), 'rabbitmq.0.host'),
+        );
+    }
+
     public function testAMissingBinaryIsSaid(): void
     {
         self::assertEquals(

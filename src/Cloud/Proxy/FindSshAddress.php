@@ -7,7 +7,6 @@ namespace Ackroyd\Cloud\Proxy;
 use Ackroyd\Core\Error\CloudCallFailed;
 use Ackroyd\Core\Error\ToolMissing;
 use Ackroyd\Core\MagentoCloud;
-use Ackroyd\Core\Target;
 use Tkotosz\NoThrow\NoThrow;
 
 /** The environment's SSH address (`magento-cloud ssh --pipe`). */
@@ -18,10 +17,10 @@ final readonly class FindSshAddress
     {
     }
 
-    public function __invoke(Target $target): SshAddress|CloudCallFailed|ToolMissing
+    public function __invoke(ProxyRequest $request): SshAddress|CloudCallFailed|ToolMissing
     {
-        $address = $this->magentoCloud->sshAddress($target);
+        $address = $this->magentoCloud->sshAddress($request->target);
 
-        return is_string($address) ? new SshAddress($target, $address) : $address;
+        return is_string($address) ? new SshAddress($request, $address) : $address;
     }
 }

@@ -8,8 +8,8 @@ use Ackroyd\Core\NotPortedYet;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * On an environment whose type is production (from the API, not its name): refused without
- * `--production`, and asked to confirm in a terminal.
+ * On an environment whose type is production (from the API, not its name): asked to confirm in a
+ * terminal; without one, refused unless `--allow-production` was given.
  *
  * Not ported yet: gives NotPortedYet (PORTING.md).
  */

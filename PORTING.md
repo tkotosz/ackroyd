@@ -22,8 +22,10 @@ example to copy is `cloud:proxy:open` (`src/Cloud/Proxy/`) with `cloud:tunnel:li
    and what to do, and an exit code from `ExitCode` when a caller should tell it apart (add one
    there, and to the README's table, for a new kind of failure).
 5. **Keep the rules:** the kind fits what it does (a command that changes anything is `write`); a
-   `write` command on a production environment needs `--production` and a confirmation; no
-   credential written or printed; data printed, written to a file only when an option asks.
+   command working on an environment (a tunnel, a write) checks for production first
+   (`Core\Production`, its question answered with `ConfirmProduction::answeredOn()`, an
+   `--allow-production` option); no credential written or printed; data printed, written to a
+   file only when an option asks.
 6. **Test it:** unit tests for the new steps and shared classes; the command's port test
    (`tests/Ports/Cli/`) with its collaborators pointed at fakes (extend `tests/Fake/` with the
    outputs the command reads, made up or scrubbed); the end-to-end journeys if it is a command
