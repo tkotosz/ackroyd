@@ -11,8 +11,7 @@ use Tkotosz\NoThrow\NoThrow;
 /**
  * The version to read: `--fastly-version`, else the active one; and a diff's two versions. A
  * negative number counts back from the latest (-1 is the latest), resolved here from the
- * service's versions: Fastly's API answers 404 to one. Only a diff of two positive versions needs
- * no list.
+ * service's versions: Fastly's API answers 404 to one.
  */
 final readonly class FindVersion
 {
@@ -27,9 +26,6 @@ final readonly class FindVersion
         $from = $request->diffFrom;
         $to = $request->diffTo;
         $isDiff = $from !== null && $to !== null;
-        if ($isDiff && $from > 0 && $to > 0) {
-            return new VclVersion($service, 0, false, $from, $to);
-        }
         $details = $this->api->get($service->credentials, '/details');
         if ($details instanceof FastlyFailed) {
             return $details;

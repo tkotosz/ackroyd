@@ -68,15 +68,10 @@ final readonly class ShowVclOrSnippets
             return $answer;
         }
         $diff = is_string($answer['diff'] ?? null) ? $answer['diff'] : '';
-        $shown = sprintf(
-            'Fastly\'s diff from version %s to %s.',
-            is_int($answer['from'] ?? null) ? $answer['from'] : $from,
-            is_int($answer['to'] ?? null) ? $answer['to'] : $to,
-        );
 
         return self::lines($diff)->with(
             Tone::Note,
-            $shown,
+            "Fastly's diff from version $from to $to.",
             'When nothing changed, Fastly gives the whole configuration.',
         );
     }
@@ -91,7 +86,7 @@ final readonly class ShowVclOrSnippets
         try {
             if (!is_dir($folder)) {
                 // @: PHP's warning would be printed too; the failure says it
-                @mkdir($folder, 0o755, true);
+                @mkdir($folder, recursive: true);
             }
         } catch (SafeExceptionInterface $failed) {
             return new SnippetsNotWritten($folder, $failed->getMessage());
@@ -101,7 +96,8 @@ final readonly class ShowVclOrSnippets
             if (!is_array($snippet) || !is_string($snippet['name'] ?? null)) {
                 continue;
             }
-            $dynamic = in_array($snippet['dynamic'] ?? '0', ['1', 1, true], true);
+            // Fastly gives "1" or "0"
+            $dynamic = ($snippet['dynamic'] ?? '0') === '1';
             $content = $snippet['content'] ?? null;
             if ($dynamic && is_string($snippet['id'] ?? null)) {
                 $read = $this->api->get($credentials, "/snippet/{$snippet['id']}");

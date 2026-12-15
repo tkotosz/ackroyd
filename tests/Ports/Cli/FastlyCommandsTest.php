@@ -131,7 +131,7 @@ final class FastlyCommandsTest extends TestCase
     {
         $folder = "$this->home/snippets/new";
 
-        $outcome = $this->vcl(new ShowVclInput('abc', 'staging', snippets: $folder));
+        $outcome = $this->vcl(new ShowVclInput('abc', 'staging', snippets: "$folder/"));
 
         self::assertEquals(
             Outcome::table(Table::of([
@@ -139,12 +139,15 @@ final class FastlyCommandsTest extends TestCase
                     'file' => "$folder/block_list.vcl"],
                 ['name' => 'rate limit', 'type' => 'recv', 'priority' => '100', 'dynamic' => true,
                     'file' => "$folder/rate_limit.vcl"],
+                ['name' => 'block/list', 'type' => 'deliver', 'priority' => '10', 'dynamic' => false,
+                    'file' => "$folder/block_list-2.vcl"],
             ], ['name', 'type', 'priority', 'dynamic', 'file']))->with(
                 Tone::Note,
-                "Version 12 (active): 2 snippets written to $folder.",
+                "Version 12 (active): 3 snippets written to $folder/.",
             ),
             $outcome,
         );
+        self::assertSame("# the same file name\n", file_get_contents("$folder/block_list-2.vcl"));
         self::assertSame("if (client.ip ~ blocked) { error 403; }\n", file_get_contents("$folder/block_list.vcl"));
         self::assertSame("# dynamic, read on its own\n", file_get_contents("$folder/rate_limit.vcl"));
     }
@@ -156,8 +159,9 @@ final class FastlyCommandsTest extends TestCase
         self::assertInstanceOf(Outcome::class, $outcome);
         self::assertSame(1, $outcome->code);
         self::assertStringStartsWith(
-            "Can't write the snippets to /proc/no-such/folder: ",
+            "Can't write the snippets to /proc/no-such/folder: mkdir(): ",
             $outcome->messages[0]->lines[0],
+            'the folder that could not be made said, before any file is written',
         );
     }
 
@@ -229,14 +233,59 @@ final class FastlyCommandsTest extends TestCase
 
     public function testAVersionThatDoesntExistIsFastlysFailure(): void
     {
-        $outcome = $this->vcl(new ShowVclInput('abc', 'staging', fastlyVersion: 99));
+        self::assertEquals(
+            Outcome::failure(
+                'Fastly answered GET /service/svc123/version/99/generated_vcl with HTTP 404.',
+                "Record not found: Couldn't find /service/svc123/version/99/generated_vcl",
+            )->exitingWith(ExitCode::FASTLY_FAILED),
+            $this->vcl(new ShowVclInput('abc', 'staging', fastlyVersion: 99)),
+        );
+    }
+
+    public function testVersionZeroIsAskedOfFastlyNotCountedBack(): void
+    {
+        $outcome = $this->vcl(new ShowVclInput('abc', 'staging', fastlyVersion: 0));
 
         self::assertInstanceOf(Outcome::class, $outcome);
         self::assertSame(ExitCode::FASTLY_FAILED, $outcome->code);
         self::assertSame(
-            'Fastly answered GET /service/svc123/version/99/generated_vcl with HTTP 404.',
+            'Fastly answered GET /service/svc123/version/0/generated_vcl with HTTP 404.',
             $outcome->messages[0]->lines[0],
         );
+    }
+
+    public function testASubroutinesNameIsTakenAsItIsNotAsAPattern(): void
+    {
+        self::assertEquals(
+            Outcome::failure("Version 12 (active)'s generated VCL has no subroutine vcl.hash.")
+                ->exitingWith(ExitCode::NOT_FOUND),
+            $this->vcl(new ShowVclInput('abc', 'staging', sub: 'vcl.hash')),
+        );
+    }
+
+    public function testTheVariablesComeBeforeTheTokensFile(): void
+    {
+        self::assertEquals(
+            $this->versions(new ListVersionsInput('abc', 'staging')),
+            $this->versions(new ListVersionsInput('abc', 'both')),
+        );
+    }
+
+    public function testAServiceWithoutATokenIsNoFastly(): void
+    {
+        $outcome = $this->versions(new ListVersionsInput('abc', 'half'));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(ExitCode::NOT_FOUND, $outcome->code);
+        self::assertStringStartsWith('half has no Fastly credentials', $outcome->messages[0]->lines[0]);
+    }
+
+    public function testALimitUnderOneListsOneVersion(): void
+    {
+        $outcome = $this->versions(new ListVersionsInput('abc', 'staging', 0));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame([13], array_column($outcome->table->rows ?? [], 0));
     }
 
     public function testTheVersionsAreListedNewestFirst(): void

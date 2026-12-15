@@ -6,7 +6,9 @@
 // for "production", staging for "staging…", development otherwise), `environment:relationships
 // --property rabbitmq.0.<key>` a RabbitMQ's host and login (none for the project "norabbit", a
 // wrong password for "badlogin"), `ssh -- <command>` the Fastly credentials it reads (none on
-// "integration", from the tokens file on "tokensfile", a wrong token for the project "badtoken"),
+// "integration", from the tokens file on "tokensfile" (its lines ending in CRLF), the variables
+// before the file on "both", a service without a token on "half", a wrong token for the project
+// "badtoken"),
 // and the project "missing" is not found, as the real one says it.
 // Anything else is an error, so a test notices a call it didn't expect.
 
@@ -68,7 +70,9 @@ if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
     $token = $option('-p') === 'badtoken' ? 'not-the-token' : 'made-up-token';
     echo match ($option('-e')) {
         'integration' => "VAR_SERVICE_ID=\nVAR_TOKEN=\n",
-        'tokensfile' => "VAR_SERVICE_ID=\nVAR_TOKEN=\nFILE_SERVICE_ID=svc123\nFILE_TOKEN=$token\n",
+        'tokensfile' => "VAR_SERVICE_ID=\nVAR_TOKEN=\nFILE_SERVICE_ID=svc123\r\nFILE_TOKEN=$token\r\n",
+        'both' => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=$token\nFILE_SERVICE_ID=old\nFILE_TOKEN=old-token\n",
+        'half' => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=\n",
         default => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=$token\n",
     };
     exit(0);

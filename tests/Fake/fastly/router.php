@@ -1,8 +1,9 @@
 <?php
 
 // Fastly's API for the tests, run with PHP's built-in server, for one made-up service (svc123)
-// and token: its details (versions 11, 12 active, 13 a draft), version 12's generated VCL and
-// snippets (one regular, one dynamic, whose content is read on its own), and a diff. Any other
+// and token: its details (versions 11, 12 active, 13 a draft, listed out of order), version 12's
+// generated VCL and snippets (one regular, one dynamic, whose content is read on its own, one
+// whose name makes the same file name as another's), and a diff. Any other
 // token is refused and any other path not found, as Fastly answers them.
 
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -20,9 +21,9 @@ $answers = [
         'name' => 'made-up-service',
         'active_version' => ['number' => 12],
         'versions' => [
-            ['number' => 11, 'active' => false, 'locked' => true, 'updated_at' => '2026-12-01T10:00:00Z', 'comment' => 'older'],
             ['number' => 12, 'active' => true, 'locked' => true, 'updated_at' => '2026-12-10T10:00:00Z', 'comment' => ' blocklist '],
             ['number' => 13, 'active' => false, 'locked' => false, 'updated_at' => '2026-12-12T10:00:00Z', 'comment' => ''],
+            ['number' => 11, 'active' => false, 'locked' => true, 'updated_at' => '2026-12-01T10:00:00Z', 'comment' => 'older'],
         ],
     ],
     '/service/svc123/version/12/generated_vcl' => ['content' => $vcl],
@@ -32,6 +33,8 @@ $answers = [
             'content' => "if (client.ip ~ blocked) { error 403; }\n"],
         ['id' => 'snip2', 'name' => 'rate limit', 'dynamic' => '1', 'type' => 'recv', 'priority' => '100',
             'content' => null],
+        ['id' => 'snip3', 'name' => 'block/list', 'dynamic' => '0', 'type' => 'deliver', 'priority' => '10',
+            'content' => "# the same file name\n"],
     ],
     '/service/svc123/snippet/snip2' => ['id' => 'snip2', 'content' => "# dynamic, read on its own\n"],
     '/service/svc123/diff/from/11/to/12' => $query === 'format=text'
