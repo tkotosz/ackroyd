@@ -50,9 +50,19 @@ final class BinaryTest extends TestCase
         Journeys::aProxyIsOpenedListedAndClosed($this->tool);
     }
 
+    public function testACommandRunsThroughAProxy(): void
+    {
+        Journeys::aCommandRunsThroughAProxy($this->tool);
+    }
+
     public function testAFailureHasItsOwnExitCode(): void
     {
         Journeys::aFailureHasItsOwnExitCode($this->tool);
+    }
+
+    public function testProductionWithoutATerminalNeedsAllowProduction(): void
+    {
+        Journeys::productionWithoutATerminalNeedsAllowProduction($this->tool);
     }
 
     public function testWithoutAckroydHomeItWritesUnderHome(): void

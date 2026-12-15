@@ -27,7 +27,7 @@ final readonly class Policy implements Guard
     {
         $kind = self::kindOf($command);
         if ($kind === null) {
-            return Outcome::failure("$command->name says no kind (read, tunnel or write), so it is not run")
+            return Outcome::failure("$command->name says no kind (read, tunnel, write or exec), so it is not run")
                 ->exitingWith(ExitCode::REFUSED);
         }
         $allowed = $this->allowed();
@@ -36,8 +36,9 @@ final readonly class Policy implements Guard
         }
         if (!in_array($kind, $allowed, true)) {
             return Outcome::failure(sprintf(
-                '%s is a %s command, and ACKROYD_ALLOW allows only %s',
+                '%s is %s %s command, and ACKROYD_ALLOW allows only %s',
                 $command->name,
+                $kind === Kind::Exec ? 'an' : 'a',
                 $kind->value,
                 $allowed === [] ? 'nothing' : implode(
                     ', ',
@@ -75,8 +76,9 @@ final readonly class Policy implements Guard
             }
             $kind = Kind::tryFrom($name);
             if ($kind === null) {
-                return Outcome::failure("ACKROYD_ALLOW names \"$name\", which is not a kind (read, tunnel, write)")
-                    ->exitingWith(ExitCode::REFUSED);
+                return Outcome::failure(
+                    "ACKROYD_ALLOW names \"$name\", which is not a kind (read, tunnel, write, exec)",
+                )->exitingWith(ExitCode::REFUSED);
             }
             $allowed[] = $kind;
         }

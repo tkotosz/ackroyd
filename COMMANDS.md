@@ -6,12 +6,13 @@ environment (which type, and when).
 
 | Command | Kind | State | Notes |
 |---|---|---|---|
-| `cloud:proxy:open` | tunnel | Built | Not yet checked on a real environment |
-| `cloud:tunnel:list` | read | Built | |
-| `cloud:tunnel:close` | tunnel | Built | |
+| `cloud:proxy:open` | tunnel | Checked | Checked by hand on a Pro staging environment (nodes 1, 2 and 3: each its own outbound IP, shown as `egress`; a re-run using the open proxy again; `--port 1080`), 2026-12-15. A production environment (by its type) is confirmed in a terminal, or needs `--allow-production` |
+| `cloud:proxy:run` | exec | Checked | Checked by hand on a Pro staging environment (node 3: the command saw the node's outbound IP; an exit code passed through), 2026-12-15; Ctrl+C checked on the fakes (the command ends, the proxy is closed, exit code 130) |
+| `cloud:tunnel:list` | read | Checked | Checked by hand with proxy and RabbitMQ tunnels on Pro staging and integration, 2026-12-15 |
+| `cloud:tunnel:close` | tunnel | Checked | Checked by hand (one id, `--all`, an unknown id), 2026-12-15: no `ssh` left running |
 | `self-update` | write | Built | Needs the first release: `.github/workflows/release.yml` attaches `ackroyd.phar` and `ackroyd.phar.sha256` to it |
 | `cloud:db:query` | read | Partly built | The statement rules (layer 3) and limits (layer 4) work; the read-only user (layer 1) and the read-only transaction (layer 2) are not ported |
-| `cloud:rabbitmq:open` | tunnel | Skeleton | Open: the admin page's host on Pro |
+| `cloud:rabbitmq:open` | tunnel | Checked | Checked by hand on a Pro staging environment (nodes 1 and 2, a free and a fixed port, a re-run using the open tunnel again) and an integration environment (`--browser` too), 2026-12-15. The relationship's host is `localhost` on a Pro node, `rabbitmq.internal` on an integration environment; its user there is not an administrator (`policymaker`). A production environment (by its type) is confirmed in a terminal, or needs `--allow-production` |
 | `cloud:fastly:vcl` | read | Skeleton | `--diff <from>..<to>` |
 | `cloud:fastly:purge` | write | Skeleton | |
 | `cloud:fastly:acl:list` | read | Skeleton | |

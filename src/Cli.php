@@ -14,6 +14,7 @@ use Ackroyd\Cloud\Fastly\Vcl\ShowVclCommand;
 use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowReportCommand;
 use Ackroyd\Cloud\Proxy\OpenProxyCommand;
+use Ackroyd\Cloud\ProxyRun\RunThroughProxyCommand;
 use Ackroyd\Cloud\RabbitMq\OpenRabbitMqCommand;
 use Ackroyd\Cloud\Tunnel\CloseTunnelCommand;
 use Ackroyd\Cloud\Tunnel\ListTunnelsCommand;
@@ -30,6 +31,7 @@ final readonly class Cli implements Commands
     {
         return [
             OpenProxyCommand::class,
+            RunThroughProxyCommand::class,
             OpenRabbitMqCommand::class,
             ListTunnelsCommand::class,
             CloseTunnelCommand::class,

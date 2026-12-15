@@ -18,4 +18,7 @@ enum Kind: string
 
     /** changes something: a cache purged, an ACL edited, this tool replaced */
     case Write = 'write';
+
+    /** runs a command of the user's (through a proxy): as powerful as a shell, allowed as carefully */
+    case Exec = 'exec';
 }

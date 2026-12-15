@@ -20,6 +20,7 @@ final class Journeys
         Assert::assertSame(0, $ran->code, $ran->errors);
         $kinds = [
             'cloud:proxy:open' => 'tunnel',
+            'cloud:proxy:run' => 'exec',
             'cloud:tunnel:list' => 'read',
             'cloud:fastly:purge' => 'write',
             'self-update' => 'write',
@@ -54,7 +55,7 @@ final class Journeys
         Assert::assertIsInt($rows[0]['port']);
         $id = $rows[0]['id'];
         $port = $rows[0]['port'];
-        Assert::assertStringContainsString("curl --socks5-hostname 127.0.0.1:$port", $opened->errors);
+        Assert::assertStringContainsString("export ALL_PROXY=socks5h://127.0.0.1:$port", $opened->errors);
 
         $listed = $tool->run(['cloud:tunnel:list', '--format', 'csv']);
         Assert::assertSame(0, $listed->code, $listed->errors);
@@ -70,6 +71,26 @@ final class Journeys
         Assert::assertSame([], Folders::names($tool->folder), 'nothing written where it ran');
     }
 
+    /**
+     * A command run through a proxy: it sees the proxy in ALL_PROXY, its output and exit code are
+     * its own, the proxy is gone after; an `exec` command left out of ACKROYD_ALLOW is refused.
+     */
+    public static function aCommandRunsThroughAProxy(Tool $tool): void
+    {
+        $child = ['php', '-r', 'echo getenv("ALL_PROXY"), " ", getenv("NO_PROXY"); exit(3);'];
+
+        $ran = $tool->run(['cloud:proxy:run', '-p', 'abc', '-e', 'main', '--no-ansi', '--', ...$child]);
+
+        Assert::assertSame(3, $ran->code, $ran->errors);
+        Assert::assertMatchesRegularExpression('#^socks5h://127\.0\.0\.1:\d+ localhost,127\.0\.0\.1$#', $ran->output);
+        Assert::assertStringContainsString('The proxy is closed.', $ran->errors);
+        Assert::assertSame('[]', trim($tool->run(['cloud:tunnel:list', '--format', 'json'])->output));
+
+        $refused = $tool->run(['cloud:proxy:run', '--no-ansi', '--', 'true'], ['ACKROYD_ALLOW' => 'read,tunnel']);
+        Assert::assertSame(ExitCode::REFUSED, $refused->code);
+        Assert::assertStringContainsString('cloud:proxy:run is an exec command', $refused->errors);
+    }
+
     public static function aFailureHasItsOwnExitCode(Tool $tool): void
     {
         $ran = $tool->run(['cloud:proxy:open', '-p', 'missing', '--no-ansi']);
@@ -78,5 +99,31 @@ final class Journeys
         Assert::assertStringContainsString('Specified project not found: missing', $ran->errors);
         Assert::assertSame(ExitCode::NOT_PORTED, $tool->run(['cloud:fastly:vcl'])->code);
         Assert::assertSame(ExitCode::STATEMENT_REFUSED, $tool->run(['cloud:db:query', 'DROP TABLE x'])->code);
+    }
+
+    /**
+     * Without a terminal (an agent, a script) or with `-n`, a production environment is refused:
+     * nobody can confirm it; `--allow-production` is the one way on.
+     */
+    public static function productionWithoutATerminalNeedsAllowProduction(Tool $tool): void
+    {
+        foreach ([[], ['-n']] as $more) {
+            $ran = $tool->run(['cloud:proxy:open', '-p', 'abc', '-e', 'production', '--no-ansi', ...$more]);
+
+            Assert::assertSame(ExitCode::REFUSED, $ran->code, $ran->output . $ran->errors);
+            Assert::assertStringContainsString('or add --allow-production', $ran->errors);
+        }
+        Assert::assertSame([], is_dir("$tool->home/tunnels") ? Folders::names("$tool->home/tunnels") : []);
+
+        $ran = $tool->run(
+            ['cloud:proxy:open', '-p', 'abc', '-e', 'production', '--allow-production', '--format', 'json'],
+        );
+
+        Assert::assertSame(0, $ran->code, $ran->errors);
+        $opened = json_decode($ran->output, true);
+        Assert::assertIsArray($opened);
+        Assert::assertIsArray($opened[0]);
+        Assert::assertSame('production', $opened[0]['environment']);
+        Assert::assertSame(0, $tool->run(['cloud:tunnel:close', '--all'])->code);
     }
 }

@@ -39,18 +39,42 @@ final readonly class Tunnels
     }
 
     /**
-     * A SOCKS proxy through the environment (`ssh -D`) on a free local port.
+     * A SOCKS proxy through the environment (`ssh -D`) on the given local port, or a free one.
      *
      * @throws RuntimeException when its state can't be written
      */
-    public function openProxy(Target $target, string $address): Tunnel|TunnelFailed|ToolMissing
+    public function openProxy(Target $target, string $address, ?int $localPort = null): Tunnel|TunnelFailed|ToolMissing
     {
-        $port = $this->freePort();
+        $port = $localPort ?? $this->freePort();
         if ($port instanceof TunnelFailed) {
             return $port;
         }
 
         return $this->open('proxy', $target, $address, $port, ['-D', "127.0.0.1:$port"]);
+    }
+
+    /**
+     * A local port forwarded to a host and port the environment reaches (`ssh -L`): the given
+     * local port, or a free one.
+     *
+     * @param string $kind what it opens (`rabbitmq`), as `cloud:tunnel:list` shows it
+     * @param string $remoteHost the host, as the environment resolves it (`localhost` is the node)
+     * @throws RuntimeException when its state can't be written
+     */
+    public function forward(
+        string $kind,
+        Target $target,
+        string $address,
+        string $remoteHost,
+        int $remotePort,
+        ?int $localPort = null,
+    ): Tunnel|TunnelFailed|ToolMissing {
+        $port = $localPort ?? $this->freePort();
+        if ($port instanceof TunnelFailed) {
+            return $port;
+        }
+
+        return $this->open($kind, $target, $address, $port, ['-L', "127.0.0.1:$port:$remoteHost:$remotePort"]);
     }
 
     /**
@@ -118,6 +142,9 @@ final readonly class Tunnels
             ['-f', '-N', '-M', '-S', $this->socket($id), '-o', 'ExitOnForwardFailure=yes', ...$forward, $address],
             $log,
         );
+        if ($started['code'] !== 0) {
+            $this->forget($id);
+        }
         if ($started['code'] === 127 || $started['code'] === 126) {
             return new ToolMissing('ssh', $this->ssh, self::SETTING);
         }

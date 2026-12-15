@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ackroyd\Tests\Ports\Cli;
 
+use Ackroyd\Core\EgressIp;
 use Ackroyd\Core\Home;
 use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\Tunnels;
 use Ackroyd\Tests\Folders;
 use Ackroyd\Tests\TestContainer;
+use Turnout\Pipeline\Answers;
 use Turnout\Pipelines;
 
 /**
@@ -21,14 +23,20 @@ final class Run
     /**
      * @param class-string $command
      * @param array<class-string, object> $services more services replaced
+     * @param Answers|null $answers the answers to its questions, as a terminal would give them
      */
-    public static function command(string $command, object $input, string $home, array $services = []): mixed
-    {
+    public static function command(
+        string $command,
+        object $input,
+        string $home,
+        array $services = [],
+        ?Answers $answers = null,
+    ): mixed {
         $pipelines = TestContainer::create([...self::fakes($home), ...$services])->get(Pipelines::class);
 
         // any command, by its class: what it gives is checked by the test
-        // @phpstan-ignore argument.templateType, argument.templateType
-        return $pipelines->run($command, $input);
+        // @phpstan-ignore argument.templateType, argument.templateType, argument.templateType
+        return $pipelines->resolve($command)->run($input, null, $answers);
     }
 
     /** @return array<class-string, object> */
@@ -38,6 +46,8 @@ final class Run
             MagentoCloud::class => new MagentoCloud(Folders::fake('magento-cloud')),
             Tunnels::class => new Tunnels(Folders::fake('ssh'), new Home($home)),
             Home::class => new Home($home),
+            // only the fake SOCKS proxy answers for it; through the fake ssh's, it fails at once
+            EgressIp::class => new EgressIp('http://ip.example/', 2),
         ];
     }
 }

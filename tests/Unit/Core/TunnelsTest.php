@@ -141,6 +141,26 @@ final class TunnelsTest extends TestCase
         );
     }
 
+    public function testAPortIsForwardedOnTheGivenOrAFreeLocalPort(): void
+    {
+        $tunnels = $this->tunnels();
+        $target = new Target('abc', 'main');
+
+        $given = $tunnels->forward('rabbitmq', $target, 'user@ssh.example', 'localhost', 15672, 15681);
+        $free = $tunnels->forward('rabbitmq', $target, 'user@ssh.example', 'rabbitmq.internal', 15672);
+
+        self::assertInstanceOf(Tunnel::class, $given);
+        self::assertInstanceOf(Tunnel::class, $free);
+        self::assertSame(['rabbitmq', 15681], [$given->kind, $given->localPort]);
+        self::assertGreaterThan(0, $free->localPort);
+        self::assertStringContainsString(
+            "-o ExitOnForwardFailure=yes -L 127.0.0.1:15681:localhost:15672 user@ssh.example\n"
+            . "-f -N -M -S $this->home/tunnels/$free->id.sock -o ExitOnForwardFailure=yes "
+            . "-L 127.0.0.1:$free->localPort:rabbitmq.internal:15672 user@ssh.example",
+            file_get_contents($this->log),
+        );
+    }
+
     public function testAnUnreachableHostIsSaid(): void
     {
         $failed = $this->tunnels()->openProxy(new Target(), 'refused@ssh.example');
@@ -150,6 +170,7 @@ final class TunnelsTest extends TestCase
         self::assertSame(255, $failed->exitCode);
         self::assertSame('ssh: connect to host refused@ssh.example port 22: Connection refused', $failed->said);
         self::assertSame([], $this->tunnels()->all());
+        self::assertSame([], Folders::names("$this->home/tunnels"));
     }
 
     public function testAMissingSshIsSaid(): void

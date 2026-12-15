@@ -42,7 +42,8 @@ naming it; a `.phar` is run with `phar.readonly=0`). CI runs all of it on PHP 8.
 - **Kinds in names:** every command is tagged with one `Kind`; a risky action is a command of its
   own, never an option. A command without a kind is refused by the policy.
 - **Credentials are never written or printed**, and never kept between runs: read when needed
-  (the Fastly token over SSH), held in memory for the run.
+  (the Fastly token over SSH), held in memory for the run. The one exception is a login a command
+  exists to give, printed only when an option asks for it: `cloud:rabbitmq:open --show-login`.
 - **Programs run without a shell**, their arguments as a list.
 - **Only the user's folder is written to** (`ACKROYD_HOME`, `~/.ackroyd`); nothing inside the phar,
   nothing where it runs (the end-to-end tests check both).

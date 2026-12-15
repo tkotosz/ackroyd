@@ -30,6 +30,8 @@ final readonly class Tool
             'ACKROYD_MAGENTO_CLOUD' => Folders::fake('magento-cloud'),
             'ACKROYD_SSH' => Folders::fake('ssh'),
             'ACKROYD_ALLOW' => '',
+            // the proxy is the fake ssh's: nothing listens, the check fails at once, nothing leaves
+            'ACKROYD_IP_CHECK_URL' => 'http://ip.example/',
             'COLUMNS' => '240',
             ...$environment,
         ]);
