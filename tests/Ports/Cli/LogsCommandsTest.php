@@ -1,0 +1,458 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ackroyd\Tests\Ports\Cli;
+
+use Ackroyd\Cloud\Logs\CheckLogOptions;
+use Ackroyd\Cloud\Logs\LogScript;
+use Ackroyd\Cloud\Logs\ReadEveryNode;
+use Ackroyd\Cloud\Logs\ShowLogsCommand;
+use Ackroyd\Cloud\Logs\ShowLogsInput;
+use Ackroyd\Cloud\Logs\ShowReportCommand;
+use Ackroyd\Cloud\Logs\ShowReportInput;
+use Ackroyd\Core\ExitCode;
+use Ackroyd\Tests\Folders;
+use DateTimeImmutable;
+use DateTimeZone;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Turnout\Console\Message;
+use Turnout\Console\Outcome;
+use Turnout\Console\Tone;
+
+use function Safe\file_put_contents;
+use function Safe\gzencode;
+use function Safe\json_encode;
+use function Safe\mkdir;
+use function Safe\putenv;
+use function Safe\symlink;
+use function Safe\touch;
+
+/**
+ * cloud:logs and cloud:logs:report on made-up nodes: the fake magento-cloud runs each node's
+ * script here, in that node's folder, so the script itself is what is tested, once with the
+ * awk on the PATH and once with mawk (an integration environment's), when it is installed.
+ */
+final class LogsCommandsTest extends TestCase
+{
+    private string $nodes;
+    private string $home;
+
+    /** @return iterable<string, array{string}> */
+    public static function awks(): iterable
+    {
+        yield 'awk' => [''];
+        yield 'mawk' => ['/usr/bin/mawk'];
+    }
+
+    protected function setUp(): void
+    {
+        $this->nodes = Folders::make('nodes');
+        $this->home = Folders::make('home');
+        // Symfony's Process passes on only what $_SERVER or $_ENV hold too, not what putenv() set
+        $_ENV['FAKE_NODES'] = $this->nodes;
+        $this->staging();
+        $this->integration();
+    }
+
+    protected function tearDown(): void
+    {
+        unset($_ENV['FAKE_NODES'], $_ENV['FAKE_AWK_DIR']);
+        Folders::remove($this->nodes);
+        Folders::remove($this->home);
+    }
+
+    #[DataProvider('awks')]
+    public function testEveryNodesEntriesAreMergedByTimeAStackTraceKeptWithItsEntry(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertEquals(Outcome::text(
+            "3| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []",
+            '1| [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []',
+            '2| [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []',
+            '1| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+            '2| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
+            '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
+            '2| #1 {main} []',
+        )->with(Tone::Note, 'system from 3 nodes: the last 5 of 5 entries.'), $this->logs(new ShowLogsInput('system')));
+    }
+
+    #[DataProvider('awks')]
+    public function testTheFiltersKeepWholeEntriesAndLinesKeepsTheLastOnes(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertEquals(
+            Outcome::text(
+                '2| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
+                '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
+                '2| #1 {main} []',
+            )->with(Tone::Note, 'system from 3 nodes: the last 1 of 1 entries that matched.'),
+            $this->logs(new ShowLogsInput('system', grep: 'MADE\\\\UP->')),
+        );
+        self::assertEquals(
+            Outcome::text(
+                '1| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+                '2| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
+                '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
+                '2| #1 {main} []',
+            )->with(Tone::Note, 'system from 3 nodes: the last 2 of 2 entries that matched.'),
+            $this->logs(new ShowLogsInput('system', level: 'ERROR')),
+        );
+        self::assertEquals(
+            Outcome::text(
+                '1| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+                '2| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
+                '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
+                '2| #1 {main} []',
+            )->with(Tone::Note, 'system from 3 nodes: the last 2 of 3 entries that matched.'),
+            $this->logs(new ShowLogsInput('system', since: '2026-12-15 10:00:02', grep: 'o', lines: 2)),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testRotatedFilesAreReadOnlyWhenSinceReachesThem(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertSame(
+            ['[2026-12-15T09:00:00+00:00] main.INFO: cron today [] []'],
+            $this->lines(new ShowLogsInput('cron', instance: '1')),
+        );
+        self::assertSame(
+            [
+                '[2026-12-14T09:00:00+00:00] main.INFO: cron yesterday [] []',
+                '[2026-12-15T09:00:00+00:00] main.INFO: cron today [] []',
+            ],
+            $this->lines(new ShowLogsInput('cron', instance: '1', since: '2026-12-14')),
+        );
+        self::assertSame(
+            [
+                '[2026-12-13T09:00:00+00:00] main.INFO: cron two days ago, gzipped [] []',
+                '[2026-12-14T09:00:00+00:00] main.INFO: cron yesterday [] []',
+                '[2026-12-15T09:00:00+00:00] main.INFO: cron today [] []',
+            ],
+            $this->lines(new ShowLogsInput('cron', instance: '1', since: '2026-12-13T08:00')),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testAPlatformLogIsFoundWhereTheEnvironmentKeepsIt(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertSame(
+            ['1| 203.0.113.9 - - [15/Dec/2026:10:00:05 +0000] "GET /made-up HTTP/1.1" 200 12 "-" "curl"'],
+            $this->lines(new ShowLogsInput('platform/access', since: '2026-12-15 10:00:05')),
+        );
+        self::assertSame(
+            ['2026/12/15 10:00:06 [error] 1#0: *1 made-up error'],
+            $this->lines(new ShowLogsInput('platform/error', environment: 'integration')),
+        );
+        self::assertSame(
+            [
+                "[2026-12-15 10:00:01.000000] Launching command 'one'.",
+                "[2026-12-15 10:01:01.000000] Launching command 'two'.",
+            ],
+            $this->lines(new ShowLogsInput('platform/cron', environment: 'integration')),
+        );
+    }
+
+    public function testTwoNodesArePrefixedAndOneIsNot(): void
+    {
+        self::assertEquals(
+            Outcome::text(
+                '1| [2026-12-15T10:00:01+00:00] main.INFO: one of a pair [] []',
+                '2| [2026-12-15T10:00:02+00:00] main.INFO: two of a pair [] []',
+            )->with(Tone::Note, 'system from 2 nodes: the last 2 of 2 entries.'),
+            $this->logs(new ShowLogsInput('system', environment: 'pair')),
+        );
+        self::assertEquals(
+            Outcome::text('2026/12/15 10:00:06 [error] 1#0: *1 made-up error')
+                ->with(Tone::Note, 'platform/error from one node: the last 1 of 1 entries.'),
+            $this->logs(new ShowLogsInput('platform/error', environment: 'integration')),
+        );
+    }
+
+    public function testAQuoteInTheFilterIsMatchedAsItIs(): void
+    {
+        self::assertSame(
+            ["3| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []"],
+            $this->lines(new ShowLogsInput('system', grep: "won't", lines: 1)),
+        );
+    }
+
+    public function testNothingMatchingIsSaid(): void
+    {
+        self::assertEquals(
+            Outcome::text()->with(Tone::Note, 'No entry of system matched, on 3 nodes.'),
+            $this->logs(new ShowLogsInput('system', grep: 'nothing says this')),
+        );
+    }
+
+    public function testNodesWithoutTheLogAreWarnedAboutAndNoNodeIsNotFound(): void
+    {
+        $outcome = $this->logs(new ShowLogsInput('exception'));
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertEquals(new Message(Tone::Warning, ['Nodes 2, 3 have no exception.']), $outcome->messages[2]);
+
+        self::assertEquals(
+            Outcome::failure(
+                "No node has the log nope ($this->nodes/staging/1/home/var/log/nope.log).",
+                'A Magento log is named as in var/log (exception, system, debug), a platform one as '
+                . 'platform/<name> (platform/access, platform/error, platform/cron).',
+            )->exitingWith(ExitCode::NOT_FOUND),
+            $this->logs(new ShowLogsInput('nope')),
+        );
+    }
+
+    /** @return iterable<string, array{ShowLogsInput, array<string, string>}> */
+    public static function badOptions(): iterable
+    {
+        $notALog = ['log' => CheckLogOptions::LOG_FORMS];
+        yield 'a log going up' => [new ShowLogsInput('../etc/passwd'), $notALog];
+        yield 'a log with a space' => [new ShowLogsInput('sys tem'), $notALog];
+        yield "Magento's config" => [new ShowLogsInput('app/etc/env.php'), $notALog];
+        yield 'a file by its full path' => [new ShowLogsInput('/app/x/app/etc/env.php'), $notALog];
+        yield 'var/log, then up' => [new ShowLogsInput('var/log/../../app/etc/env.php'), $notALog];
+        yield 'a token file' => [new ShowLogsInput('/mnt/shared/fastly_tokens.txt'), $notALog];
+        yield 'a platform log going up' => [new ShowLogsInput('platform/../x'), $notALog];
+        yield 'not a .log under var/log' => [new ShowLogsInput('var/log/secrets.txt'), $notALog];
+        yield 'a time, a level and a count' => [
+            new ShowLogsInput('system', since: 'yesterday', level: 'loud', lines: 0),
+            [
+                'since' => 'a time, UTC (2026-12-14 08:00) or how long ago (90m, 2h, 1d)',
+                'level' => 'debug, info, notice, warning, error, critical, alert, emergency',
+                'lines' => 'at least 1',
+            ],
+        ];
+    }
+
+    /** @param array<string, string> $problems */
+    #[DataProvider('badOptions')]
+    public function testOptionsGivenWronglyAreRefusedBeforeAnythingIsAsked(ShowLogsInput $input, array $problems): void
+    {
+        // a project magento-cloud doesn't know: had anything been asked, it would have failed
+        $unknownProject = new ShowLogsInput(
+            $input->log,
+            'missing',
+            since: $input->since,
+            level: $input->level,
+            lines: $input->lines,
+        );
+
+        self::assertEquals(Outcome::invalid($problems), $this->logs($unknownProject));
+    }
+
+    #[DataProvider('awks')]
+    public function testALogFileIsReadUnderVarLogOrThePlatformsLogFolder(string $awk): void
+    {
+        $this->use($awk);
+        $this->file(
+            'integration/1/home/var/log/payment/converge.log',
+            "[2026-12-15T10:00:07+00:00] main.INFO: paid [] []\n",
+        );
+
+        self::assertSame(
+            ['[2026-12-15T10:00:07+00:00] main.INFO: paid [] []'],
+            $this->lines(new ShowLogsInput('var/log/payment/converge.log', environment: 'integration')),
+        );
+        self::assertSame(
+            ['2026/12/15 10:00:06 [error] 1#0: *1 made-up error'],
+            $this->lines(new ShowLogsInput('/var/log/error.log', environment: 'integration')),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testAGrepAwkCannotCompileIsRefused(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertEquals(
+            Outcome::invalid(['grep' => ReadEveryNode::GREP]),
+            $this->logs(new ShowLogsInput('system', grep: '(')),
+        );
+    }
+
+    public function testFollowIsNotPortedYet(): void
+    {
+        self::assertEquals(
+            NotPortedOutcome::of('FollowEntries'),
+            $this->logs(new ShowLogsInput('system', follow: true)),
+        );
+    }
+
+    public function testAReportIsFoundOnTheNodeThatHasItAndItsJsonShown(): void
+    {
+        self::assertEquals(
+            Outcome::text(
+                'Made-up failure',
+                'url: /made-up/page',
+                '',
+                '#0 /app/vendor/Made/Up.php(1): call()',
+                '#1 {main}',
+            )->with(Tone::Note, "Report abc123, from node 2 ($this->nodes/staging/2/home/var/report/ab/abc123)."),
+            Run::command(ShowReportCommand::class, new ShowReportInput('abc123', 'abc', 'staging'), $this->home),
+        );
+        self::assertEquals(
+            Outcome::text('An older one', 'url: /older')
+                ->with(Tone::Note, "Report cd4567, from node 3 ($this->nodes/staging/3/home/var/report/cd4567)."),
+            Run::command(ShowReportCommand::class, new ShowReportInput('cd4567', 'abc', 'staging'), $this->home),
+        );
+    }
+
+    public function testAReportNoNodeHasIsNotFoundAndAnIdThatIsNoneRefused(): void
+    {
+        self::assertEquals(
+            Outcome::failure(
+                'No report fff999 on any of the 3 nodes.',
+                'Is it the environment the error page was on? Reports are removed after a while '
+                . '(var/report is cleaned).',
+            )->exitingWith(ExitCode::NOT_FOUND),
+            Run::command(ShowReportCommand::class, new ShowReportInput('fff999', 'abc', 'staging'), $this->home),
+        );
+        self::assertSame(
+            'No report fff999 on the node.',
+            $this->firstLine(new ShowReportInput('fff999', 'abc', 'integration')),
+        );
+        self::assertEquals(
+            Outcome::invalid(['id' => 'the report\'s id: letters and digits, as the error page gives it']),
+            Run::command(ShowReportCommand::class, new ShowReportInput('../x'), $this->home),
+        );
+    }
+
+    public function testMagentoCloudFailingIsSaid(): void
+    {
+        $outcome = $this->logs(new ShowLogsInput('system', project: 'missing', instance: '1'));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(ExitCode::CLOUD_FAILED, $outcome->code);
+    }
+
+    private function use(string $awk): void
+    {
+        if ($awk === '') {
+            return;
+        }
+        if (!is_executable($awk)) {
+            self::markTestSkipped("$awk is not installed");
+        }
+        mkdir("$this->home/awk");
+        symlink($awk, "$this->home/awk/awk");
+        $_ENV['FAKE_AWK_DIR'] = "$this->home/awk";
+    }
+
+    private function logs(ShowLogsInput $input): mixed
+    {
+        $input = new ShowLogsInput(
+            $input->log,
+            $input->project ?? 'abc',
+            $input->environment ?? 'staging',
+            $input->instance,
+            $input->grep,
+            $input->since,
+            $input->level,
+            $input->lines,
+            $input->follow,
+        );
+
+        return Run::command(ShowLogsCommand::class, $input, $this->home, [
+            LogScript::class => new LogScript('$FAKE_ROOT'),
+        ]);
+    }
+
+    private function firstLine(ShowReportInput $input): string
+    {
+        $outcome = Run::command(ShowReportCommand::class, $input, $this->home);
+        self::assertInstanceOf(Outcome::class, $outcome);
+
+        return $outcome->messages[0]->lines[0];
+    }
+
+    /** @return list<string> */
+    private function lines(ShowLogsInput $input): array
+    {
+        $outcome = $this->logs($input);
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(0, $outcome->code, print_r($outcome->messages, true));
+
+        return $outcome->messages[0]->lines;
+    }
+
+    private function staging(): void
+    {
+        $this->file('staging/1/home/var/log/system.log', <<<'LOG'
+            [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []
+            [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []
+
+            LOG);
+        $this->file('staging/2/home/var/log/system.log', <<<'LOG'
+            [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []
+            [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}
+            #0 /app/vendor/Made/Up.php(12): Made\Up->call()
+            #1 {main} []
+
+            LOG);
+        $this->file('staging/3/home/var/log/system.log', <<<'LOG'
+            [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []
+
+            LOG);
+        $this->file('staging/1/home/var/log/exception.log', "[2026-12-15T10:00:00+00:00] main.CRITICAL: one [] []\n");
+        $this->file(
+            'staging/1/home/var/log/cron.log',
+            "[2026-12-15T09:00:00+00:00] main.INFO: cron today [] []\n",
+            '2026-12-15 09:00:00',
+        );
+        $this->file(
+            'staging/1/home/var/log/cron.log.1',
+            "[2026-12-14T09:00:00+00:00] main.INFO: cron yesterday [] []\n",
+            '2026-12-14 23:59:00',
+        );
+        $this->file(
+            'staging/1/home/var/log/cron.log.2.gz',
+            gzencode("[2026-12-13T09:00:00+00:00] main.INFO: cron two days ago, gzipped [] []\n"),
+            '2026-12-13 23:59:00',
+        );
+        $this->file(
+            'staging/1/log/platform/home/access.log',
+            '203.0.113.9 - - [15/Dec/2026:10:00:04 +0000] "GET /earlier HTTP/1.1" 200 12 "-" "curl"' . "\n"
+            . '203.0.113.9 - - [15/Dec/2026:10:00:05 +0000] "GET /made-up HTTP/1.1" 200 12 "-" "curl"' . "\n",
+        );
+        mkdir("$this->nodes/staging/2/log/platform/home", 0o755, true);
+        mkdir("$this->nodes/staging/3/log/platform/home", 0o755, true);
+        $this->file('staging/2/home/var/report/ab/abc123', "<?php exit; ?>\n" . json_encode([
+            '0' => 'Made-up failure',
+            '1' => "#0 /app/vendor/Made/Up.php(1): call()\n#1 {main}",
+            'url' => '/made-up/page',
+        ]));
+        $this->file('staging/3/home/var/report/cd4567', json_encode(['0' => 'An older one', 'url' => '/older']));
+        mkdir("$this->nodes/staging/1/home/var/report", 0o755, true);
+    }
+
+    private function integration(): void
+    {
+        $this->file('pair/1/home/var/log/system.log', "[2026-12-15T10:00:01+00:00] main.INFO: one of a pair [] []\n");
+        $this->file('pair/2/home/var/log/system.log', "[2026-12-15T10:00:02+00:00] main.INFO: two of a pair [] []\n");
+        mkdir("$this->nodes/integration/1/home/var/report", 0o755, true);
+        $this->file('integration/1/log/error.log', "2026/12/15 10:00:06 [error] 1#0: *1 made-up error\n");
+        $this->file(
+            'integration/1/log/cron.log',
+            "[2026-12-15 10:00:01.000000] Launching command 'one'.\n\n"
+            . "[2026-12-15 10:01:01.000000] Launching command 'two'.\n\n",
+        );
+    }
+
+    private function file(string $path, string $content, ?string $modified = null): void
+    {
+        $file = "$this->nodes/$path";
+        if (!is_dir(dirname($file))) {
+            mkdir(dirname($file), 0o755, true);
+        }
+        file_put_contents($file, $content);
+        if ($modified !== null) {
+            touch($file, new DateTimeImmutable($modified, new DateTimeZone('UTC'))->getTimestamp());
+        }
+    }
+}

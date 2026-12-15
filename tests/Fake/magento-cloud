@@ -8,8 +8,11 @@
 // wrong password for "badlogin"), `ssh -- <command>` the Fastly credentials it reads (none on
 // "integration", from the tokens file on "tokensfile" (its lines ending in CRLF), the variables
 // before the file on "both", a service without a token on "half", a wrong token for the project
-// "badtoken"),
-// and the project "missing" is not found, as the real one says it.
+// "badtoken"), and the project "missing" is not found, as the real one says it. `ssh --all
+// --pipe` gives three nodes, two on "pair", one on "integration"; with FAKE_NODES set, any other
+// `ssh -- <command>` runs locally in that node's folder of FAKE_NODES
+// (`<environment>/<instance>/home` as HOME, `?/log` as FAKE_ROOT), in UTC, with FAKE_AWK_DIR
+// first on the PATH when set.
 // Anything else is an error, so a test notices a call it didn't expect.
 
 $args = array_slice($argv, 1);
@@ -66,6 +69,20 @@ if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
         fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
         exit(1);
     }
+    $command = (string) end($args);
+    $nodes = getenv('FAKE_NODES');
+    if (!str_contains($command, 'FASTLY') && is_string($nodes) && $nodes !== '') {
+        // any other command runs here, as on the node: in its folder of the test's made-up nodes
+        $node = "$nodes/" . ($option('-e') ?? 'main') . '/' . ($option('-I') ?? '1');
+        $path = getenv('FAKE_AWK_DIR') ? getenv('FAKE_AWK_DIR') . ':' . getenv('PATH') : getenv('PATH');
+        $shell = proc_open(['sh', '-c', $command], [STDIN, STDOUT, STDERR], $pipes, null, [
+            'HOME' => "$node/home",
+            'FAKE_ROOT' => "$node/log",
+            'TZ' => 'UTC',
+            'PATH' => (string) $path,
+        ]);
+        exit($shell === false ? 1 : proc_close($shell));
+    }
     // a command run on the environment: the Fastly credentials Ackroyd asks for, made up
     $token = $option('-p') === 'badtoken' ? 'not-the-token' : 'made-up-token';
     echo match ($option('-e')) {
@@ -74,6 +91,16 @@ if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
         'both' => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=$token\nFILE_SERVICE_ID=old\nFILE_TOKEN=old-token\n",
         'half' => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=\n",
         default => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=$token\n",
+    };
+    exit(0);
+}
+if (($args[0] ?? '') === 'ssh' && in_array('--all', $args, true) && in_array('--pipe', $args, true)) {
+    $environment = $option('-e') ?? 'main';
+    $address = "abcdefghijk12-$environment-xyz1234--mymagento@ssh.example.magento.cloud";
+    echo match ($environment) {
+        'integration' => "$address\n",
+        'pair' => "1.$address\n2.$address\n",
+        default => "1.$address\n2.$address\n3.$address\n",
     };
     exit(0);
 }
