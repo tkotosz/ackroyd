@@ -15,7 +15,8 @@ use Turnout\Pipeline\Pipeline;
 
 /**
  * `cloud:logs <log>`: a Magento log by its name (var/log/<name>.log), a platform one as
- * `platform/<name>`, or a path, from every node at once, merged by time, each line prefixed with
+ * `platform/<name>`, or a .log file under var/log/ or /var/log/ (nothing else: never
+ * app/etc/env.php), from every node at once, merged by time, each line prefixed with
  * its node. Lines are grouped into entries (a stack trace stays with its message); `--grep`,
  * `--since` and `--level` filter whole entries on the server; rotated and .gz files are read
  * when `--since` reaches back into them; `--lines` keeps the last ones. `--follow` is not ported yet.

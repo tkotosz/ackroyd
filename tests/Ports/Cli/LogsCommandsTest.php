@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ackroyd\Tests\Ports\Cli;
 
+use Ackroyd\Cloud\Logs\CheckLogOptions;
 use Ackroyd\Cloud\Logs\LogScript;
+use Ackroyd\Cloud\Logs\ReadEveryNode;
 use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowLogsInput;
 use Ackroyd\Cloud\Logs\ShowReportCommand;
@@ -209,8 +211,15 @@ final class LogsCommandsTest extends TestCase
     /** @return iterable<string, array{ShowLogsInput, array<string, string>}> */
     public static function badOptions(): iterable
     {
-        yield 'a log going up' => [new ShowLogsInput('../etc/passwd'), ['log' => self::LOG_PROBLEM]];
-        yield 'a log with a space' => [new ShowLogsInput('sys tem'), ['log' => self::LOG_PROBLEM]];
+        $notALog = ['log' => CheckLogOptions::LOG_FORMS];
+        yield 'a log going up' => [new ShowLogsInput('../etc/passwd'), $notALog];
+        yield 'a log with a space' => [new ShowLogsInput('sys tem'), $notALog];
+        yield "Magento's config" => [new ShowLogsInput('app/etc/env.php'), $notALog];
+        yield 'a file by its full path' => [new ShowLogsInput('/app/x/app/etc/env.php'), $notALog];
+        yield 'var/log, then up' => [new ShowLogsInput('var/log/../../app/etc/env.php'), $notALog];
+        yield 'a token file' => [new ShowLogsInput('/mnt/shared/fastly_tokens.txt'), $notALog];
+        yield 'a platform log going up' => [new ShowLogsInput('platform/../x'), $notALog];
+        yield 'not a .log under var/log' => [new ShowLogsInput('var/log/secrets.txt'), $notALog];
         yield 'a time, a level and a count' => [
             new ShowLogsInput('system', since: 'yesterday', level: 'loud', lines: 0),
             [
@@ -221,14 +230,50 @@ final class LogsCommandsTest extends TestCase
         ];
     }
 
-    private const string LOG_PROBLEM = 'a name (exception), platform/<name> (platform/access) or a path: '
-        . 'letters, digits, ._-/ and no ..';
-
     /** @param array<string, string> $problems */
     #[DataProvider('badOptions')]
     public function testOptionsGivenWronglyAreRefusedBeforeAnythingIsAsked(ShowLogsInput $input, array $problems): void
     {
-        self::assertEquals(Outcome::invalid($problems), $this->logs($input));
+        // a project magento-cloud doesn't know: had anything been asked, it would have failed
+        $unknownProject = new ShowLogsInput(
+            $input->log,
+            'missing',
+            since: $input->since,
+            level: $input->level,
+            lines: $input->lines,
+        );
+
+        self::assertEquals(Outcome::invalid($problems), $this->logs($unknownProject));
+    }
+
+    #[DataProvider('awks')]
+    public function testALogFileIsReadUnderVarLogOrThePlatformsLogFolder(string $awk): void
+    {
+        $this->use($awk);
+        $this->file(
+            'integration/1/home/var/log/payment/converge.log',
+            "[2026-12-15T10:00:07+00:00] main.INFO: paid [] []\n",
+        );
+
+        self::assertSame(
+            ['[2026-12-15T10:00:07+00:00] main.INFO: paid [] []'],
+            $this->lines(new ShowLogsInput('var/log/payment/converge.log', environment: 'integration')),
+        );
+        self::assertSame(
+            ['2026/12/15 10:00:06 [error] 1#0: *1 made-up error'],
+            $this->lines(new ShowLogsInput('/var/log/error.log', environment: 'integration')),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testAGrepAwkCannotCompileIsRefused(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertEquals(
+            Outcome::invalid(['grep' => ReadEveryNode::GREP]),
+            $this->logs(new ShowLogsInput('system', grep: '(')),
+        );
     }
 
     public function testFollowIsNotPortedYet(): void

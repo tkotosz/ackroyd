@@ -12,16 +12,19 @@ use Tkotosz\NoThrow\NoThrow;
 /**
  * Every node read at once over `magento-cloud ssh`, each running the log's script (LogScript): the
  * file found and filtered there, so only the entries that match travel. A node that fails fails
- * the run; one without the file is said, and the log is not there when no node has it.
+ * the run; a `--grep` the nodes' awk can't compile is used wrongly; one without the file is said,
+ * and the log is not there when no node has it.
  */
 final readonly class ReadEveryNode
 {
+    public const string GREP = 'an extended regular expression, as awk takes it (e.g. error|fail, Order #[0-9]+)';
+
     #[NoThrow]
     public function __construct(private MagentoCloud $magentoCloud, private LogScript $script)
     {
     }
 
-    public function __invoke(LogNodes $nodes): NodeLogs|NoSuchLog|CloudCallFailed|ToolMissing
+    public function __invoke(LogNodes $nodes): NodeLogs|NoSuchLog|BadLogOptions|CloudCallFailed|ToolMissing
     {
         $printed = $this->magentoCloud->runOnEach($nodes->nodes, $this->script->for($nodes->request));
         $logs = [];
@@ -29,7 +32,11 @@ final readonly class ReadEveryNode
             if (!is_string($output)) {
                 return $output;
             }
-            $logs[] = NodeLog::read($nodes->nodes[$at]->instance ?? '1', $output);
+            $log = NodeLog::read($nodes->nodes[$at]->instance ?? '1', $output);
+            if ($log->badGrep) {
+                return new BadLogOptions(['grep' => self::GREP]);
+            }
+            $logs[] = $log;
         }
         $found = array_filter($logs, static fn (NodeLog $log): bool => $log->missing === null);
 

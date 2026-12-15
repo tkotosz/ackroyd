@@ -13,16 +13,20 @@ use Tkotosz\NoThrow\NoThrow;
  * entries (a line without a time of its own belongs to the entry above it), keeps the entries
  * that match, and prints the last ones. Only those travel.
  *
- * What it prints, one record a line: `\034<path>` when the file is not there; `\035<n>` the
- * number of entries that matched; then each entry, its first line `\036<time>\t<line>` (the time
- * as `YYYY-MM-DDTHH:MM:SS`, with the fraction of a second when the log has one, empty when it has
- * no time), its other lines as they are.
+ * What it prints, one record a line: `\032` when the node's awk can't compile `--grep`;
+ * `\034<path>` when the file is not there; `\035<n>` the number of entries that matched; then
+ * each entry, its first line `\036<time>\t<line>` (the time as `YYYY-MM-DDTHH:MM:SS`, with the
+ * fraction of a second when the log has one, empty when it has no time), its other lines as they
+ * are.
  *
+ * It reads only a log: `<name>` (var/log/<name>.log), `platform/<name>`, a file under `var/log/`
+ * or `/var/log/` (CheckLogOptions lets nothing else through; anything else ends it here too).
  * Every value the command line gives is a single-quoted shell assignment; the awk program reads
  * them from its environment, so none is parsed as awk.
  */
 final readonly class LogScript
 {
+    public const string BAD_GREP = "\032";
     public const string MISSING = "\034";
     public const string MATCHED = "\035";
     public const string ENTRY = "\036";
@@ -59,14 +63,19 @@ final readonly class LogScript
     }
 
     private const string SCRIPT = <<<'SH'
+        if [ -n "$GREP" ] && ! printf 'x\n' | ACK_GREP="$GREP" awk \
+            'BEGIN { g = tolower(ENVIRON["ACK_GREP"]) } $0 ~ g { n++ }' >/dev/null 2>&1; then
+            printf '\032\n'; exit 0
+        fi
         case "$LOG" in
             platform/*)
                 dir="$ROOT/platform/$(basename "$HOME")"
                 [ -d "$dir" ] || dir="$ROOT"
                 name="${LOG#platform/}"
                 file="$dir/${name%.log}.log" ;;
-            /*) file="$LOG" ;;
-            */*) file="$HOME/$LOG" ;;
+            /var/log/*) file="$ROOT/${LOG#/var/log/}" ;;
+            var/log/*) file="$HOME/$LOG" ;;
+            */*) exit 2 ;;
             *) file="$HOME/var/log/${LOG%.log}.log" ;;
         esac
         if [ ! -e "$file" ]; then printf '\034%s\n' "$file"; exit 0; fi

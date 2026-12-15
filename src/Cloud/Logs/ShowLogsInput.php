@@ -18,7 +18,8 @@ final readonly class ShowLogsInput
     public function __construct(
         #[Argument(
             'The log: a Magento one by its name (exception, system, cron, …: var/log/<name>.log), a platform '
-            . 'one as platform/<name> (access, error, cron, php.access, deploy, …), or a path',
+            . 'one as platform/<name> (access, error, cron, php.access, deploy, …), or a .log file under '
+            . 'var/log/ or /var/log/',
         )]
         public string $log,
         #[Option('The project id (when not given: the folder\'s project)', shortcut: 'p')]

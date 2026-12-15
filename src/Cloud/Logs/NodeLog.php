@@ -6,7 +6,10 @@ namespace Ackroyd\Cloud\Logs;
 
 use Tkotosz\NoThrow\NoThrow;
 
-/** What one node gave: its entries (the last ones that matched), how many matched, or the file it lacks. */
+/**
+ * What one node gave: its entries (the last ones that matched), how many matched, the file it
+ * lacks, or that its awk can't compile `--grep`.
+ */
 final readonly class NodeLog
 {
     /** @param list<LogEntry> $entries */
@@ -16,6 +19,7 @@ final readonly class NodeLog
         public array $entries = [],
         public int $matched = 0,
         public ?string $missing = null,
+        public bool $badGrep = false,
     ) {
     }
 
@@ -29,6 +33,9 @@ final readonly class NodeLog
         $first = '';
         $rest = [];
         foreach (explode("\n", $printed) as $line) {
+            if ($line === LogScript::BAD_GREP) {
+                return new self($node, badGrep: true);
+            }
             if (str_starts_with($line, LogScript::MISSING)) {
                 return new self($node, missing: substr($line, 1));
             }
