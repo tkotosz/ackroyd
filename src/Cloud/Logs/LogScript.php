@@ -8,21 +8,23 @@ use Tkotosz\NoThrow\NoThrow;
 
 /**
  * The scripts each node runs for `cloud:logs` (a POSIX shell and awk: Pro nodes have gawk,
- * integration ones mawk, so no extension of either). Both find the log's file and group its lines
+ * integration ones mawk, so no extension of either). Both find a log's file and group its lines
  * into entries (a line without a time of its own belongs to the entry above it), keeping the
  * entries that match; only those travel.
  *
- * - `read`: the file (and, with a time to start from, the rotated files modified since) read
- *   oldest first, and the last entries that match printed.
- * - `follow`: the new lines of the file (`tail -F`, through rotations), each entry printed once
- *   the next begins or a tick comes. A tick (`\037`, every few seconds) is printed too, so the
+ * - `read`: for each log, the file (and, with a time to start from, the rotated files modified
+ *   since) read oldest first, and the last entries that match printed; with `--count`, how many
+ *   matched a day instead.
+ * - `follow`: the new lines of one log's file (`tail -F`, through rotations), each entry printed
+ *   once the next begins or a tick comes. A tick (`\037`, every few seconds) is printed too, so the
  *   script notices a closed connection and ends, its `tail` with it.
  *
- * What they print, one record a line: `\032` when the node's awk can't compile `--grep`;
- * `\034<path>` when the file is not there; `\035<n>` the number of entries that matched (`read`);
- * each entry, its first line `\036<time>\t<line>` (the time as `YYYY-MM-DDTHH:MM:SS`, with the
- * fraction of a second when the log has one, empty when it has no time), its other lines as they
- * are; `\037` a tick (`follow`).
+ * What they print, one record a line: `\032` when the node's awk can't compile `--grep` (and
+ * nothing else); `\031<log>` before each log's records (`read`); `\034<path>` when the file is not
+ * there; `\035<n>` the number of entries that matched (`read`); each entry, its first line
+ * `\036<time>\t<line>` (the time as `YYYY-MM-DDTHH:MM:SS`, with the fraction of a second when the
+ * log has one, empty when it has no time), its other lines as they are; `\030<day>\t<n>` how many
+ * matched that day (`--count`, the day empty for entries without a time); `\037` a tick (`follow`).
  *
  * It reads only a log: `<name>` (var/log/<name>.log), `platform/<name>`, a file under `var/log/`
  * or `/var/log/` (CheckLogOptions lets nothing else through; anything else ends it here too).
@@ -31,6 +33,8 @@ use Tkotosz\NoThrow\NoThrow;
  */
 final readonly class LogScript
 {
+    public const string DAY = "\030";
+    public const string LOG = "\031";
     public const string BAD_GREP = "\032";
     public const string MISSING = "\034";
     public const string MATCHED = "\035";
@@ -49,21 +53,45 @@ final readonly class LogScript
     #[NoThrow]
     public function read(LogRequest $request): string
     {
-        return $this->values($request) . self::FILE . self::READ . self::FUNCTIONS . self::READ_AWK . "'\n";
+        $logs = implode(' ', array_map(self::quoted(...), $request->logs));
+
+        return $this->values($request) . "set -- $logs\n" . self::GREP_CHECK
+            . "for LOG in \"\$@\"; do\nprintf '\\031%s\\n' \"\$LOG\"\n(\n"
+            . self::FILE . self::READ . self::FUNCTIONS . ($request->count ? self::COUNT_AWK : self::READ_AWK)
+            . "'\n) || exit \$?\ndone\n";
     }
 
     #[NoThrow]
-    public function follow(LogRequest $request): string
+    public function follow(LogRequest $request, string $log): string
     {
-        return $this->values($request) . 'TICK=' . self::quoted($this->tick) . "\n"
-            . self::FILE . self::FOLLOW . self::FUNCTIONS . self::FOLLOW_AWK . "'\n";
+        return $this->values($request) . 'LOG=' . self::quoted($log) . "\nTICK=" . self::quoted($this->tick) . "\n"
+            . self::GREP_CHECK . self::FILE . self::FOLLOW . self::FUNCTIONS . self::FOLLOW_AWK . "'\n";
     }
+
+    /**
+     * The node's logs, for `cloud:logs:list`: every `.log` file (and its rotated ones) under
+     * Magento's `var/log`, and in the platform's log folder, one a line:
+     * `<m|p>\t<bytes>\t<modified, epoch seconds>\t<path in that folder>`.
+     */
+    #[NoThrow]
+    public function list(): string
+    {
+        return "ROOT=\"$this->root\"\n" . self::LIST;
+    }
+
+    private const string LIST = <<<'SH'
+        dir="$ROOT/platform/$(basename "$HOME")"
+        [ -d "$dir" ] || dir="$ROOT"
+        find "$HOME/var/log" -type f -name '*.log*' -printf 'm\t%s\t%T@\t%P\n' 2>/dev/null
+        find "$dir" -maxdepth 1 -type f -name '*.log*' -printf 'p\t%s\t%T@\t%P\n' 2>/dev/null
+        exit 0
+
+        SH;
 
     #[NoThrow]
     private function values(LogRequest $request): string
     {
         $values = [
-            'LOG' => $request->log,
             'SINCE' => $request->since ?? '',
             'LEVEL' => $request->level ?? '',
             'GREP' => $request->grep ?? '',
@@ -84,11 +112,15 @@ final readonly class LogScript
         return "'" . str_replace("'", "'\\''", $value) . "'";
     }
 
-    private const string FILE = <<<'SH'
+    private const string GREP_CHECK = <<<'SH'
         if [ -n "$GREP" ] && ! printf 'x\n' | ACK_GREP="$GREP" awk \
             'BEGIN { g = tolower(ENVIRON["ACK_GREP"]) } $0 ~ g { n++ }' >/dev/null 2>&1; then
             printf '\032\n'; exit 0
         fi
+
+        SH;
+
+    private const string FILE = <<<'SH'
         case "$LOG" in
             platform/*)
                 dir="$ROOT/platform/$(basename "$HOME")"
@@ -198,5 +230,18 @@ final readonly class LogScript
         }
         $0 == "\037" { done(); print "\037"; fflush(); next }
         { take($0) }
+        AWK;
+
+    private const string COUNT_AWK = <<<'AWK'
+        function done() {
+            if (lines > 0 && matches()) { matched++; per[substr(time, 1, 10)]++ }
+            lines = 0
+        }
+        { take($0) }
+        END {
+            done()
+            printf "\035%d\n", matched
+            for (day in per) printf "\030%s\t%d\n", day, per[day]
+        }
         AWK;
 }

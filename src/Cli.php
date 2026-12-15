@@ -12,6 +12,7 @@ use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryCommand;
 use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyCommand;
 use Ackroyd\Cloud\Fastly\Vcl\ShowVclCommand;
 use Ackroyd\Cloud\Fastly\Versions\ListVersionsCommand;
+use Ackroyd\Cloud\Logs\ListLogsCommand;
 use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowReportCommand;
 use Ackroyd\Cloud\Proxy\OpenProxyCommand;
@@ -44,6 +45,7 @@ final readonly class Cli implements Commands
             RemoveAclEntryCommand::class,
             QueryCommand::class,
             ShowLogsCommand::class,
+            ListLogsCommand::class,
             ShowReportCommand::class,
             ShowMeshLogsCommand::class,
             ShowActivationsCommand::class,

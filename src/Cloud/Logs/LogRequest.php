@@ -8,20 +8,29 @@ use Ackroyd\Core\Target;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * What to read, checked: the log, where, the filters (`since` as `YYYY-MM-DDTHH:MM:SS`, UTC), how
- * many entries, and whether to follow it after.
+ * What to read, checked: the logs, where, the filters (`since` as `YYYY-MM-DDTHH:MM:SS`, UTC), how
+ * many entries, whether to count them a day instead, and whether to follow them after.
  */
 final readonly class LogRequest
 {
+    /** @param non-empty-list<string> $logs */
     #[NoThrow]
     public function __construct(
         public Target $target,
-        public string $log,
+        public array $logs,
         public ?string $since,
         public ?string $level,
         public ?string $grep,
         public int $lines,
         public bool $follow = false,
+        public bool $count = false,
     ) {
+    }
+
+    /** The logs as a message names them: `exception`, or `exception, system`. */
+    #[NoThrow]
+    public function named(): string
+    {
+        return implode(', ', $this->logs);
     }
 }
