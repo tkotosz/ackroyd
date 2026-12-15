@@ -47,15 +47,18 @@ final readonly class ShowOrFollow
         $failed = [];
         foreach ($log->targets as $target) {
             $node = $target->instance ?? '1';
-            $stream = $this->magentoCloud->stream($target, $this->script->follow($log->request));
-            if ($stream instanceof CloudCallFailed) {
-                $failed[] = "node $node: $stream->said";
-                continue;
+            foreach ($log->request->logs as $name) {
+                $who = $log->byLog ? "node $node ($name)" : "node $node";
+                $stream = $this->magentoCloud->stream($target, $this->script->follow($log->request, $name));
+                if ($stream instanceof CloudCallFailed) {
+                    $failed[] = "$who: $stream->said";
+                    continue;
+                }
+                $streams[] = [$stream, new FollowedNode($node), $log->prefix($node, $name), $who];
             }
-            $streams[$node] = [$stream, new FollowedNode($node)];
         }
         try {
-            [$printed, $ended, $stopped] = yield from $this->follow($log, $streams);
+            [$printed, $ended, $stopped] = yield from $this->follow($streams);
         } finally {
             foreach ($streams as [$stream]) {
                 $stream->stop();
@@ -68,33 +71,34 @@ final readonly class ShowOrFollow
     }
 
     /**
-     * @param array<string, array{RemoteStream, FollowedNode}> $streams
+     * @param list<array{RemoteStream, FollowedNode, string, string}> $streams each with the prefix
+     *     of its lines and how a message names it
      * @return Generator<int, NewEntries|Waiting, mixed, array{int, list<string>, bool}> how many
-     *     entries were printed, the nodes that ended on their own (one without the file is no
-     *     news: the first read said so), and whether it was stopped (else every node ended)
+     *     entries were printed, the streams that ended on their own (one without the file is no
+     *     news: the first read said so), and whether it was stopped (else every stream ended)
      */
-    private function follow(MergedLog $log, array $streams): Generator
+    private function follow(array $streams): Generator
     {
         $printed = 0;
         $ended = [];
         $why = [];
         while (count($ended) < count($streams)) {
             $lines = [];
-            foreach ($streams as $node => [$stream, $followed]) {
-                if (isset($ended[$node])) {
+            foreach ($streams as $at => [$stream, $followed, $prefix, $who]) {
+                if (isset($ended[$at])) {
                     continue;
                 }
                 $running = $stream->running();
                 foreach ($followed->take($stream->read()) as $entry) {
                     ++$printed;
                     foreach ($entry as $line) {
-                        $lines[] = $log->prefixed ? "$node| $line" : $line;
+                        $lines[] = $prefix . $line;
                     }
                 }
                 if (!$running) {
-                    $ended[$node] = true;
+                    $ended[$at] = true;
                     if ($followed->missing === null) {
-                        $why[] = "node $node ended (" . $stream->ended() . ')';
+                        $why[] = "$who ended (" . $stream->ended() . ')';
                     }
                 }
             }
@@ -118,7 +122,7 @@ final readonly class ShowOrFollow
         return Outcome::failure(
             sprintf(
                 'Following %s ended: no node is followed any more (%d new %s).',
-                $log->request->log,
+                $log->request->named(),
                 $printed,
                 $printed === 1 ? 'entry' : 'entries',
             ),
@@ -132,19 +136,17 @@ final readonly class ShowOrFollow
     {
         $outcome = new Outcome(Outcome::SUCCESS)->with(
             Tone::Note,
-            $log->note,
-            sprintf(
+            ...$log->note,
+            ...[sprintf(
                 'Followed %s on %s: %d new %s.',
-                $log->request->log,
+                $log->request->named(),
                 count($log->targets) === 1 ? 'one node' : count($log->targets) . ' nodes',
                 $printed,
                 $printed === 1 ? 'entry' : 'entries',
-            ),
+            )],
         );
-        if ($log->warning !== null) {
-            $outcome = $outcome->with(Tone::Warning, $log->warning);
-        }
+        $warnings = [...$log->warnings, ...$failed];
 
-        return $failed === [] ? $outcome : $outcome->with(Tone::Warning, ...$failed);
+        return $warnings === [] ? $outcome : $outcome->with(Tone::Warning, ...$warnings);
     }
 }

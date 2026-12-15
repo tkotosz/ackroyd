@@ -10,10 +10,10 @@ use Ackroyd\Core\MagentoCloud;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * Every node read at once over `magento-cloud ssh`, each running the log's script (LogScript): the
- * file found and filtered there, so only the entries that match travel. A node that fails fails
- * the run; a `--grep` the nodes' awk can't compile is used wrongly; one without the file is said,
- * and the log is not there when no node has it.
+ * Every node read at once over `magento-cloud ssh`, each running the logs' script (LogScript):
+ * the files found and filtered there, so only the entries that match travel. A node that fails
+ * fails the run; a `--grep` the nodes' awk can't compile is used wrongly; a log a node lacks is
+ * said, and it is not found when no node has any of the logs.
  */
 final readonly class ReadEveryNode
 {
@@ -32,16 +32,17 @@ final readonly class ReadEveryNode
             if (!is_string($output)) {
                 return $output;
             }
-            $log = NodeLog::read($nodes->nodes[$at]->instance ?? '1', $output);
-            if ($log->badGrep) {
-                return new BadLogOptions(['grep' => self::GREP]);
+            foreach (NodeLog::readAll($nodes->nodes[$at]->instance ?? '1', $output) as $log) {
+                if ($log->badGrep) {
+                    return new BadLogOptions(['grep' => self::GREP]);
+                }
+                $logs[] = $log;
             }
-            $logs[] = $log;
         }
         $found = array_filter($logs, static fn (NodeLog $log): bool => $log->missing === null);
 
         return $logs === [] || $found === []
-            ? new NoSuchLog($nodes->request->log, $logs[0]->missing ?? $nodes->request->log)
+            ? new NoSuchLog($nodes->request->logs, $logs[0]->missing ?? $nodes->request->logs[0])
             : new NodeLogs($nodes->request, $logs, $nodes->nodes);
     }
 }

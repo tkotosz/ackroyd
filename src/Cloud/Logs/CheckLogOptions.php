@@ -8,10 +8,10 @@ use Ackroyd\Core\Target;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * The command line checked before anything is asked: the log is a name (`exception`),
+ * The command line checked before anything is asked: each log is a name (`exception`),
  * `platform/<name>`, or a `.log` file under Magento's `var/log/` or the platform's `/var/log/`,
  * nothing else (no `..`): a log, never `app/etc/env.php` or a token file. `--since` is a time or
- * how long ago; `--level` a level; `--lines` at least 1.
+ * how long ago; `--level` a level; `--lines` at least 1; `--count` not with `--follow`.
  */
 final readonly class CheckLogOptions
 {
@@ -28,8 +28,14 @@ final readonly class CheckLogOptions
     public function __invoke(ShowLogsInput $input): LogRequest|BadLogOptions
     {
         $problems = [];
-        if (!self::isLog($input->log)) {
-            $problems['log'] = self::LOG_FORMS;
+        $logs = array_values(array_unique($input->logs));
+        if ($logs === []) {
+            return new BadLogOptions(['log' => self::LOG_FORMS]);
+        }
+        foreach ($logs as $log) {
+            if (!self::isLog($log)) {
+                $problems['log'] = self::LOG_FORMS;
+            }
         }
         $since = $input->since === null ? null : $this->since->parse($input->since);
         if ($input->since !== null && $since === null) {
@@ -42,23 +48,27 @@ final readonly class CheckLogOptions
         if ($input->lines < 1) {
             $problems['lines'] = 'at least 1';
         }
+        if ($input->count && $input->follow) {
+            $problems['count'] = 'not with --follow: counts are of what is there';
+        }
 
         return $problems !== []
             ? new BadLogOptions($problems)
             : new LogRequest(
                 new Target($input->project, $input->environment, $input->instance),
-                $input->log,
+                $logs,
                 $since,
                 $level,
                 $input->grep === '' ? null : $input->grep,
                 $input->lines,
                 $input->follow,
+                $input->count,
             );
     }
 
     /** A log's name, `platform/<name>`, or a `.log` file under `var/log/` or `/var/log/`. */
     #[NoThrow]
-    private static function isLog(string $log): bool
+    public static function isLog(string $log): bool
     {
         $name = '[A-Za-z0-9_-][A-Za-z0-9._-]*';
         $path = "(?:$name/)*$name\\.log";

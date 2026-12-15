@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Ackroyd\Tests\Ports\Cli;
 
 use Ackroyd\Cloud\Logs\CheckLogOptions;
+use Ackroyd\Cloud\Logs\ListLogsCommand;
+use Ackroyd\Cloud\Logs\ListLogsInput;
 use Ackroyd\Cloud\Logs\LogScript;
 use Ackroyd\Cloud\Logs\NewEntries;
 use Ackroyd\Cloud\Logs\ReadEveryNode;
+use Ackroyd\Cloud\Logs\ShowLogFiles;
 use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowLogsInput;
 use Ackroyd\Cloud\Logs\ShowOrFollow;
@@ -23,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Turnout\Console\Message;
 use Turnout\Console\Outcome;
+use Turnout\Console\Table;
 use Turnout\Console\Tone;
 use Turnout\Pipeline\Answer;
 use Turnout\Pipeline\AnswersBy;
@@ -76,15 +80,18 @@ final class LogsCommandsTest extends TestCase
     {
         $this->use($awk);
 
-        self::assertEquals(Outcome::text(
-            "3| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []",
-            '1| [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []',
-            '2| [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []',
-            '1| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
-            '2| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
-            '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
-            '2| #1 {main} []',
-        )->with(Tone::Note, 'system from 3 nodes: the last 5 of 5 entries.'), $this->logs(new ShowLogsInput('system')));
+        self::assertEquals(
+            Outcome::text(
+                "3| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []",
+                '1| [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []',
+                '2| [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []',
+                '1| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+                '2| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
+                '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
+                '2| #1 {main} []',
+            )->with(Tone::Note, 'system from 3 nodes: the last 5 of 5 entries.'),
+            $this->logs(new ShowLogsInput(['system'])),
+        );
     }
 
     #[DataProvider('awks')]
@@ -98,7 +105,7 @@ final class LogsCommandsTest extends TestCase
                 '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
                 '2| #1 {main} []',
             )->with(Tone::Note, 'system from 3 nodes: the last 1 of 1 entries that matched.'),
-            $this->logs(new ShowLogsInput('system', grep: 'MADE\\\\UP->')),
+            $this->logs(new ShowLogsInput(['system'], grep: 'MADE\\\\UP->')),
         );
         self::assertEquals(
             Outcome::text(
@@ -107,7 +114,7 @@ final class LogsCommandsTest extends TestCase
                 '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
                 '2| #1 {main} []',
             )->with(Tone::Note, 'system from 3 nodes: the last 2 of 2 entries that matched.'),
-            $this->logs(new ShowLogsInput('system', level: 'ERROR')),
+            $this->logs(new ShowLogsInput(['system'], level: 'ERROR')),
         );
         self::assertEquals(
             Outcome::text(
@@ -116,7 +123,7 @@ final class LogsCommandsTest extends TestCase
                 '2| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
                 '2| #1 {main} []',
             )->with(Tone::Note, 'system from 3 nodes: the last 2 of 3 entries that matched.'),
-            $this->logs(new ShowLogsInput('system', since: '2026-12-15 10:00:02', grep: 'o', lines: 2)),
+            $this->logs(new ShowLogsInput(['system'], since: '2026-12-15 10:00:02', grep: 'o', lines: 2)),
         );
     }
 
@@ -127,14 +134,14 @@ final class LogsCommandsTest extends TestCase
 
         self::assertSame(
             ['[2026-12-15T09:00:00+00:00] main.INFO: cron today [] []'],
-            $this->lines(new ShowLogsInput('cron', instance: '1')),
+            $this->lines(new ShowLogsInput(['cron'], instance: '1')),
         );
         self::assertSame(
             [
                 '[2026-12-14T09:00:00+00:00] main.INFO: cron yesterday [] []',
                 '[2026-12-15T09:00:00+00:00] main.INFO: cron today [] []',
             ],
-            $this->lines(new ShowLogsInput('cron', instance: '1', since: '2026-12-14')),
+            $this->lines(new ShowLogsInput(['cron'], instance: '1', since: '2026-12-14')),
         );
         self::assertSame(
             [
@@ -142,7 +149,7 @@ final class LogsCommandsTest extends TestCase
                 '[2026-12-14T09:00:00+00:00] main.INFO: cron yesterday [] []',
                 '[2026-12-15T09:00:00+00:00] main.INFO: cron today [] []',
             ],
-            $this->lines(new ShowLogsInput('cron', instance: '1', since: '2026-12-13T08:00')),
+            $this->lines(new ShowLogsInput(['cron'], instance: '1', since: '2026-12-13T08:00')),
         );
     }
 
@@ -153,18 +160,18 @@ final class LogsCommandsTest extends TestCase
 
         self::assertSame(
             ['1| 203.0.113.9 - - [15/Dec/2026:10:00:05 +0000] "GET /made-up HTTP/1.1" 200 12 "-" "curl"'],
-            $this->lines(new ShowLogsInput('platform/access', since: '2026-12-15 10:00:05')),
+            $this->lines(new ShowLogsInput(['platform/access'], since: '2026-12-15 10:00:05')),
         );
         self::assertSame(
             ['2026/12/15 10:00:06 [error] 1#0: *1 made-up error'],
-            $this->lines(new ShowLogsInput('platform/error', environment: 'integration')),
+            $this->lines(new ShowLogsInput(['platform/error'], environment: 'integration')),
         );
         self::assertSame(
             [
                 "[2026-12-15 10:00:01.000000] Launching command 'one'.",
                 "[2026-12-15 10:01:01.000000] Launching command 'two'.",
             ],
-            $this->lines(new ShowLogsInput('platform/cron', environment: 'integration')),
+            $this->lines(new ShowLogsInput(['platform/cron'], environment: 'integration')),
         );
     }
 
@@ -175,12 +182,12 @@ final class LogsCommandsTest extends TestCase
                 '1| [2026-12-15T10:00:01+00:00] main.INFO: one of a pair [] []',
                 '2| [2026-12-15T10:00:02+00:00] main.INFO: two of a pair [] []',
             )->with(Tone::Note, 'system from 2 nodes: the last 2 of 2 entries.'),
-            $this->logs(new ShowLogsInput('system', environment: 'pair')),
+            $this->logs(new ShowLogsInput(['system'], environment: 'pair')),
         );
         self::assertEquals(
             Outcome::text('2026/12/15 10:00:06 [error] 1#0: *1 made-up error')
                 ->with(Tone::Note, 'platform/error from one node: the last 1 of 1 entries.'),
-            $this->logs(new ShowLogsInput('platform/error', environment: 'integration')),
+            $this->logs(new ShowLogsInput(['platform/error'], environment: 'integration')),
         );
     }
 
@@ -188,7 +195,7 @@ final class LogsCommandsTest extends TestCase
     {
         self::assertSame(
             ["3| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []"],
-            $this->lines(new ShowLogsInput('system', grep: "won't", lines: 1)),
+            $this->lines(new ShowLogsInput(['system'], grep: "won't", lines: 1)),
         );
     }
 
@@ -196,13 +203,102 @@ final class LogsCommandsTest extends TestCase
     {
         self::assertEquals(
             Outcome::text()->with(Tone::Note, 'No entry of system matched, on 3 nodes.'),
-            $this->logs(new ShowLogsInput('system', grep: 'nothing says this')),
+            $this->logs(new ShowLogsInput(['system'], grep: 'nothing says this')),
         );
     }
 
+    #[DataProvider('awks')]
+    public function testSeveralLogsAreMergedByTimeEachLinePrefixedWithItsNodeAndLog(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertEquals(
+            Outcome::text(
+                '1 exception| [2026-12-15T10:00:00+00:00] main.CRITICAL: one [] []',
+                "3 system| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []",
+                '1 system| [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []',
+                '2 system| [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []',
+                '1 system| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+                '2 system| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
+                '2 system| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
+                '2 system| #1 {main} []',
+            )
+                ->with(Tone::Note, 'exception, system from 3 nodes: the last 6 of 6 entries.')
+                ->with(Tone::Warning, 'Nodes 2, 3 have no exception.'),
+            $this->logs(new ShowLogsInput(['exception', 'system', 'exception'])),
+        );
+        self::assertEquals(
+            Outcome::text(
+                "platform/cron| [2026-12-15 10:00:01.000000] Launching command 'one'.",
+                'platform/error| 2026/12/15 10:00:06 [error] 1#0: *1 made-up error',
+                "platform/cron| [2026-12-15 10:01:01.000000] Launching command 'two'.",
+            )
+                ->with(Tone::Note, 'platform/error, platform/cron, nope from one node: the last 3 of 3 entries.')
+                ->with(Tone::Warning, 'No node has nope.'),
+            $this->logs(new ShowLogsInput(['platform/error', 'platform/cron', 'nope'], environment: 'integration')),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testCountGivesTheEntriesThatMatchedADayEveryNodeTogether(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertEquals(
+            Outcome::table(Table::of([['day' => '2026-12-15', 'entries' => 5]]))
+                ->with(Tone::Note, 'system on 3 nodes: 5 entries, on 1 day.', self::CURRENT),
+            $this->logs(new ShowLogsInput(['system'], count: true)),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([
+                ['day' => '2026-12-13', 'entries' => 1],
+                ['day' => '2026-12-14', 'entries' => 1],
+                ['day' => '2026-12-15', 'entries' => 1],
+            ]))->with(Tone::Note, 'cron on one node: 3 entries matched, on 3 days.'),
+            $this->logs(new ShowLogsInput(['cron'], instance: '1', since: '2026-12-13T08:00', count: true)),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([['day' => '2026-12-15', 'exception' => 1, 'system' => 2, 'entries' => 3]]))
+                ->with(Tone::Note, 'exception, system on 3 nodes: 3 entries matched, on 1 day.')
+                ->with(Tone::Warning, 'Nodes 2, 3 have no exception.'),
+            $this->logs(new ShowLogsInput(['exception', 'system'], level: 'error', since: '2026-12-15', count: true)),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testCountPutsEntriesWithoutATimeLastAndSaysWhenNoneMatched(string $awk): void
+    {
+        $this->use($awk);
+        $this->file(
+            'integration/1/home/var/log/notime.log',
+            "no time here\nnor here\n[2026-12-15T10:00:00+00:00] main.INFO: then one [] []\n",
+        );
+
+        self::assertEquals(
+            Outcome::table(Table::of([
+                ['day' => '2026-12-15', 'entries' => 1],
+                ['day' => '(no time)', 'entries' => 1],
+            ]))->with(Tone::Note, 'notime on one node: 2 entries, on 2 days.', self::CURRENT),
+            $this->logs(new ShowLogsInput(['notime'], environment: 'integration', count: true)),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([], ['day', 'entries']))
+                ->with(Tone::Note, 'No entry of notime matched, on one node.', self::CURRENT),
+            $this->logs(new ShowLogsInput(['notime'], environment: 'integration', grep: 'nothing', count: true)),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([['day' => '2026-12-15', 'entries' => 1]]))
+                ->with(Tone::Note, 'notime on one node: 1 entry matched, on 1 day.', self::CURRENT),
+            $this->logs(new ShowLogsInput(['notime'], environment: 'integration', grep: 'then', count: true)),
+        );
+    }
+
+    private const string CURRENT = 'Only the current files were counted: --since (7d, 2026-12-01) reaches back '
+        . 'into the rotated ones.';
+
     public function testNodesWithoutTheLogAreWarnedAboutAndNoNodeIsNotFound(): void
     {
-        $outcome = $this->logs(new ShowLogsInput('exception'));
+        $outcome = $this->logs(new ShowLogsInput(['exception']));
         self::assertInstanceOf(Outcome::class, $outcome);
         self::assertEquals(new Message(Tone::Warning, ['Nodes 2, 3 have no exception.']), $outcome->messages[2]);
 
@@ -210,9 +306,13 @@ final class LogsCommandsTest extends TestCase
             Outcome::failure(
                 "No node has the log nope ($this->nodes/staging/1/home/var/log/nope.log).",
                 'A Magento log is named as in var/log (exception, system, debug), a platform one as '
-                . 'platform/<name> (platform/access, platform/error, platform/cron).',
+                . 'platform/<name> (platform/access, platform/error, platform/cron); cloud:logs:list shows them.',
             )->exitingWith(ExitCode::NOT_FOUND),
-            $this->logs(new ShowLogsInput('nope')),
+            $this->logs(new ShowLogsInput(['nope'])),
+        );
+        self::assertSame(
+            "No node has any of the logs nope, gone ($this->nodes/staging/1/home/var/log/nope.log, …).",
+            $this->firstLogLine(new ShowLogsInput(['nope', 'gone'])),
         );
     }
 
@@ -220,21 +320,27 @@ final class LogsCommandsTest extends TestCase
     public static function badOptions(): iterable
     {
         $notALog = ['log' => CheckLogOptions::LOG_FORMS];
-        yield 'a log going up' => [new ShowLogsInput('../etc/passwd'), $notALog];
-        yield 'a log with a space' => [new ShowLogsInput('sys tem'), $notALog];
-        yield "Magento's config" => [new ShowLogsInput('app/etc/env.php'), $notALog];
-        yield 'a file by its full path' => [new ShowLogsInput('/app/x/app/etc/env.php'), $notALog];
-        yield 'var/log, then up' => [new ShowLogsInput('var/log/../../app/etc/env.php'), $notALog];
-        yield 'a token file' => [new ShowLogsInput('/mnt/shared/fastly_tokens.txt'), $notALog];
-        yield 'a platform log going up' => [new ShowLogsInput('platform/../x'), $notALog];
-        yield 'not a .log under var/log' => [new ShowLogsInput('var/log/secrets.txt'), $notALog];
+        yield 'no log' => [new ShowLogsInput([]), $notALog];
+        yield 'a log going up' => [new ShowLogsInput(['../etc/passwd']), $notALog];
+        yield 'a log with a space' => [new ShowLogsInput(['sys tem']), $notALog];
+        yield "Magento's config" => [new ShowLogsInput(['app/etc/env.php']), $notALog];
+        yield 'a file by its full path' => [new ShowLogsInput(['/app/x/app/etc/env.php']), $notALog];
+        yield 'var/log, then up' => [new ShowLogsInput(['var/log/../../app/etc/env.php']), $notALog];
+        yield 'a token file' => [new ShowLogsInput(['/mnt/shared/fastly_tokens.txt']), $notALog];
+        yield 'a platform log going up' => [new ShowLogsInput(['platform/../x']), $notALog];
+        yield 'not a .log under var/log' => [new ShowLogsInput(['var/log/secrets.txt']), $notALog];
+        yield 'a log, then a file that is none' => [new ShowLogsInput(['system', 'app/etc/env.php']), $notALog];
         yield 'a time, a level and a count' => [
-            new ShowLogsInput('system', since: 'yesterday', level: 'loud', lines: 0),
+            new ShowLogsInput(['system'], since: 'yesterday', level: 'loud', lines: 0),
             [
                 'since' => 'a time, UTC (2026-12-14 08:00) or how long ago (90m, 2h, 1d)',
                 'level' => 'debug, info, notice, warning, error, critical, alert, emergency',
                 'lines' => 'at least 1',
             ],
+        ];
+        yield 'counting a follow' => [
+            new ShowLogsInput(['system'], count: true, follow: true),
+            ['count' => 'not with --follow: counts are of what is there'],
         ];
     }
 
@@ -244,11 +350,13 @@ final class LogsCommandsTest extends TestCase
     {
         // a project magento-cloud doesn't know: had anything been asked, it would have failed
         $unknownProject = new ShowLogsInput(
-            $input->log,
+            $input->logs,
             'missing',
             since: $input->since,
             level: $input->level,
             lines: $input->lines,
+            count: $input->count,
+            follow: $input->follow,
         );
 
         self::assertEquals(Outcome::invalid($problems), $this->logs($unknownProject));
@@ -265,11 +373,11 @@ final class LogsCommandsTest extends TestCase
 
         self::assertSame(
             ['[2026-12-15T10:00:07+00:00] main.INFO: paid [] []'],
-            $this->lines(new ShowLogsInput('var/log/payment/converge.log', environment: 'integration')),
+            $this->lines(new ShowLogsInput(['var/log/payment/converge.log'], environment: 'integration')),
         );
         self::assertSame(
             ['2026/12/15 10:00:06 [error] 1#0: *1 made-up error'],
-            $this->lines(new ShowLogsInput('/var/log/error.log', environment: 'integration')),
+            $this->lines(new ShowLogsInput(['/var/log/error.log'], environment: 'integration')),
         );
     }
 
@@ -280,7 +388,7 @@ final class LogsCommandsTest extends TestCase
 
         self::assertEquals(
             Outcome::invalid(['grep' => ReadEveryNode::GREP]),
-            $this->logs(new ShowLogsInput('system', grep: '(')),
+            $this->logs(new ShowLogsInput(['system'], grep: '(')),
         );
     }
 
@@ -322,7 +430,7 @@ final class LogsCommandsTest extends TestCase
 
         $outcome = Run::command(
             ShowLogsCommand::class,
-            new ShowLogsInput('system', 'abc', 'staging', grep: 'appended', follow: true),
+            new ShowLogsInput(['system'], 'abc', 'staging', grep: 'appended', follow: true),
             $this->home,
             [
                 LogScript::class => new LogScript('$FAKE_ROOT', '0.2'),
@@ -355,6 +463,69 @@ final class LogsCommandsTest extends TestCase
         self::assertSame('', $left->getOutput(), 'the follow ended what it started on every node');
     }
 
+    public function testFollowingSeveralLogsPrefixesEachLineWithItsLog(): void
+    {
+        $printed = [];
+        $started = microtime(true);
+        $appended = false;
+        $answers = new AnswersBy(
+            Answer::to(NewEntries::class, static function (NewEntries $new) use (&$printed): null {
+                array_push($printed, ...$new->lines);
+
+                return null;
+            }),
+            Answer::to(Waiting::class, function () use (&$appended, &$printed, $started): ?Stop {
+                if (!$appended && microtime(true) - $started > 1.5) {
+                    $this->append('integration/1/log/error.log', "2026/12/15 10:02:00 [error] appended error\n");
+                    $this->append('integration/1/log/cron.log', "[2026-12-15 10:02:01.000000] appended cron\n");
+                    $appended = true;
+                }
+
+                return count($printed) >= 2 || microtime(true) - $started > 15 ? new Stop() : null;
+            }),
+        );
+
+        $outcome = Run::command(
+            ShowLogsCommand::class,
+            new ShowLogsInput(
+                ['platform/error', 'platform/cron', 'nope'],
+                'abc',
+                'integration',
+                grep: 'appended',
+                follow: true,
+            ),
+            $this->home,
+            [
+                LogScript::class => new LogScript('$FAKE_ROOT', '0.2'),
+                ShowOrFollow::class => new ShowOrFollow(
+                    new MagentoCloud(Folders::fake('magento-cloud')),
+                    new LogScript('$FAKE_ROOT', '0.2'),
+                    0.05,
+                ),
+            ],
+            $answers,
+        );
+
+        sort($printed);
+        self::assertSame(
+            [
+                'platform/cron| [2026-12-15 10:02:01.000000] appended cron',
+                'platform/error| 2026/12/15 10:02:00 [error] appended error',
+            ],
+            $printed,
+        );
+        self::assertEquals(
+            new Outcome(0, [
+                new Message(Tone::Note, [
+                    'No entry of platform/error, platform/cron, nope matched, on one node.',
+                    'Followed platform/error, platform/cron, nope on one node: 2 new entries.',
+                ]),
+                new Message(Tone::Warning, ['No node has nope.']),
+            ]),
+            $outcome,
+        );
+    }
+
     public function testTheLastEntriesArePrintedFirstAndStopEndsTheFollowRightAway(): void
     {
         $printed = [];
@@ -368,7 +539,7 @@ final class LogsCommandsTest extends TestCase
 
         $outcome = Run::command(
             ShowLogsCommand::class,
-            new ShowLogsInput('platform/error', 'abc', 'integration', follow: true),
+            new ShowLogsInput(['platform/error'], 'abc', 'integration', follow: true),
             $this->home,
             [LogScript::class => new LogScript('$FAKE_ROOT')],
             $answers,
@@ -388,7 +559,7 @@ final class LogsCommandsTest extends TestCase
     {
         self::assertEquals(
             Outcome::invalid(['log' => CheckLogOptions::LOG_FORMS]),
-            $this->logs(new ShowLogsInput('app/etc/env.php', 'missing', follow: true)),
+            $this->logs(new ShowLogsInput(['app/etc/env.php'], 'missing', follow: true)),
         );
     }
 
@@ -402,7 +573,7 @@ final class LogsCommandsTest extends TestCase
 
         $outcome = Run::command(
             ShowLogsCommand::class,
-            new ShowLogsInput('platform/error', 'nofollow', 'integration', follow: true),
+            new ShowLogsInput(['platform/error'], 'nofollow', 'integration', follow: true),
             $this->home,
             [LogScript::class => new LogScript('$FAKE_ROOT')],
             $answers,
@@ -416,6 +587,84 @@ final class LogsCommandsTest extends TestCase
             $outcome,
         );
     }
+
+    public function testTheLogsEveryNodeHasAreListedTheLatestChangedFirst(): void
+    {
+        $this->file('pair/1/home/var/log/system.log', str_repeat('x', 2048), '2026-12-15 10:00:00');
+        $this->file('pair/2/home/var/log/system.log', str_repeat('x', 1024), '2026-12-15 11:00:00');
+        $this->file('pair/1/home/var/log/system.log.1', 'older', '2026-12-14 23:59:00');
+        $this->file('pair/1/home/var/log/system.log.2.gz', 'oldest', '2026-12-13 23:59:00');
+        $this->file('pair/2/home/var/log/system.log.1', 'older', '2026-12-14 23:58:00');
+        $this->file('pair/1/home/var/log/payment/converge.log', str_repeat('x', 10), '2026-12-15 09:00:00');
+        $this->file('pair/1/home/var/log/notes.txt', 'not a log', '2026-12-15 12:00:00');
+        $this->file('pair/1/home/var/log/odd name.log', 'not readable by cloud:logs', '2026-12-15 12:00:00');
+        $this->file('pair/2/home/var/log/exception.log.1', 'only a rotated one', '2026-12-15 12:00:00');
+        $this->file('pair/1/log/platform/home/access.log', str_repeat('x', 1_572_864), '2026-12-15 08:00:00');
+        $this->file('pair/2/log/platform/home/access.log.1.gz', 'older', '2026-12-14 23:00:00');
+
+        self::assertEquals(
+            Outcome::table(Table::of([
+                [
+                    'log' => 'system',
+                    'nodes' => '1 2',
+                    'size' => '3.0 KB',
+                    'changed' => '2026-12-15 11:00',
+                    'rotated' => 2,
+                    'oldest' => '2026-12-13 23:59',
+                ],
+                [
+                    'log' => 'var/log/payment/converge.log',
+                    'nodes' => '1',
+                    'size' => '10 B',
+                    'changed' => '2026-12-15 09:00',
+                    'rotated' => 0,
+                    'oldest' => null,
+                ],
+                [
+                    'log' => 'platform/access',
+                    'nodes' => '1',
+                    'size' => '1.5 MB',
+                    'changed' => '2026-12-15 08:00',
+                    'rotated' => 1,
+                    'oldest' => '2026-12-14 23:00',
+                ],
+            ]))->with(
+                Tone::Note,
+                '3 logs on 2 nodes, the latest changed first; cloud:logs <log> reads one.',
+                self::LIST_NOTE,
+            ),
+            $this->list(new ListLogsInput('abc', 'pair')),
+        );
+    }
+
+    public function testListingOneNodeOrAnEnvironmentWithoutLogs(): void
+    {
+        $outcome = $this->list(new ListLogsInput('abc', 'integration'));
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertNotNull($outcome->table);
+        $listed = array_column($outcome->table->keyed(), 'log');
+        sort($listed);
+        self::assertSame(['platform/cron', 'platform/error'], $listed);
+        self::assertEquals(
+            new Message(
+                Tone::Note,
+                ['2 logs on one node, the latest changed first; cloud:logs <log> reads one.', self::LIST_NOTE],
+            ),
+            $outcome->messages[0],
+        );
+
+        self::assertEquals(
+            Outcome::table(Table::of([], ShowLogFiles::COLUMNS))
+                ->with(Tone::Note, 'No log on one node.', self::LIST_NOTE),
+            $this->list(new ListLogsInput('abc', 'nologs', '1')),
+        );
+        $failed = $this->list(new ListLogsInput('missing', 'staging'));
+        self::assertInstanceOf(Outcome::class, $failed);
+        self::assertSame(ExitCode::CLOUD_FAILED, $failed->code);
+    }
+
+    private const string LIST_NOTE = 'size and changed: every node together; rotated: the older files a node keeps; '
+        . 'oldest: the oldest one\'s last change, about as far back as --since reaches.';
 
     public function testAReportIsFoundOnTheNodeThatHasItAndItsJsonShown(): void
     {
@@ -458,7 +707,7 @@ final class LogsCommandsTest extends TestCase
 
     public function testMagentoCloudFailingIsSaid(): void
     {
-        $outcome = $this->logs(new ShowLogsInput('system', project: 'missing', instance: '1'));
+        $outcome = $this->logs(new ShowLogsInput(['system'], project: 'missing', instance: '1'));
 
         self::assertInstanceOf(Outcome::class, $outcome);
         self::assertSame(ExitCode::CLOUD_FAILED, $outcome->code);
@@ -480,7 +729,7 @@ final class LogsCommandsTest extends TestCase
     private function logs(ShowLogsInput $input): mixed
     {
         $input = new ShowLogsInput(
-            $input->log,
+            $input->logs,
             $input->project ?? 'abc',
             $input->environment ?? 'staging',
             $input->instance,
@@ -488,12 +737,28 @@ final class LogsCommandsTest extends TestCase
             $input->since,
             $input->level,
             $input->lines,
+            $input->count,
             $input->follow,
         );
 
         return Run::command(ShowLogsCommand::class, $input, $this->home, [
             LogScript::class => new LogScript('$FAKE_ROOT'),
         ]);
+    }
+
+    private function list(ListLogsInput $input): mixed
+    {
+        return Run::command(ListLogsCommand::class, $input, $this->home, [
+            LogScript::class => new LogScript('$FAKE_ROOT'),
+        ]);
+    }
+
+    private function firstLogLine(ShowLogsInput $input): string
+    {
+        $outcome = $this->logs($input);
+        self::assertInstanceOf(Outcome::class, $outcome);
+
+        return $outcome->messages[0]->lines[0];
     }
 
     private function firstLine(ShowReportInput $input): string
