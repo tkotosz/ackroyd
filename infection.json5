@@ -7,5 +7,12 @@
     "source": {
         "directories": ["src"]
     },
+    "mutators": {
+        // an input class's strings are its help text, split over lines: joining them otherwise
+        // changes no behavior
+        "@default": true,
+        "Concat": {"ignore": ["Ackroyd\\*Input"]},
+        "ConcatOperandRemoval": {"ignore": ["Ackroyd\\*Input"]}
+    },
     "minCoveredMsi": 95
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Ackroyd\Cli;
 use Ackroyd\Core\Browser;
 use Ackroyd\Core\EgressIp;
+use Ackroyd\Core\Fastly\FastlyApi;
 use Ackroyd\Core\Home;
 use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\Policy;
@@ -45,6 +46,11 @@ return [
     ),
     EgressIp::class => static fn (Container $c): EgressIp => new EgressIp(
         $c->get(Environment::class)->variable(EgressIp::SETTING, EgressIp::DEFAULT) ?? EgressIp::DEFAULT,
+    ),
+
+    // Fastly's API (the tests serve their own)
+    FastlyApi::class => static fn (Container $c): FastlyApi => new FastlyApi(
+        $c->get(Environment::class)->variable('ACKROYD_FASTLY_API', FastlyApi::URL) ?? FastlyApi::URL,
     ),
 
     // the phar running, which self-update replaces (none from a checkout), and where it reads the

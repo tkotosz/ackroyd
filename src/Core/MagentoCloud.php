@@ -48,6 +48,15 @@ final readonly class MagentoCloud
     }
 
     /**
+     * What a command printed, run on the environment (or one instance) over `magento-cloud ssh`.
+     * The command is the remote shell's; its output may hold a credential: kept in memory only.
+     */
+    public function runOn(Target $target, string $command): string|CloudCallFailed|ToolMissing
+    {
+        return $this->run(['ssh', '--no-interaction', ...$target->options(), '--', $command]);
+    }
+
+    /**
      * An environment's type, as the API says it: `production`, `staging` or `development`
      * (`environment:info type`). It is the environment's, not an instance's: the instance is left out.
      */

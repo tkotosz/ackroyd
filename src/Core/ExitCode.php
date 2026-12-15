@@ -37,6 +37,9 @@ final class ExitCode
     /** `self-update` could not update this phar */
     public const int UPDATE_FAILED = 10;
 
+    /** Fastly's API failed: the token rejected, no such version, no answer */
+    public const int FASTLY_FAILED = 11;
+
     private function __construct()
     {
     }

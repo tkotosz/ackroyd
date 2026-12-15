@@ -13,7 +13,8 @@ environment (which type, and when).
 | `self-update` | write | Built | Needs the first release: `.github/workflows/release.yml` attaches `ackroyd.phar` and `ackroyd.phar.sha256` to it |
 | `cloud:db:query` | read | Partly built | The statement rules (layer 3) and limits (layer 4) work; the read-only user (layer 1) and the read-only transaction (layer 2) are not ported |
 | `cloud:rabbitmq:open` | tunnel | Checked | Checked by hand on a Pro staging environment (nodes 1 and 2, a free and a fixed port, a re-run using the open tunnel again) and an integration environment (`--browser` too), 2026-12-15. The relationship's host is `localhost` on a Pro node, `rabbitmq.internal` on an integration environment; its user there is not an administrator (`policymaker`). A production environment (by its type) is confirmed in a terminal, or needs `--allow-production` |
-| `cloud:fastly:vcl` | read | Skeleton | `--diff <from>..<to>` |
+| `cloud:fastly:vcl` | read | Checked | Checked by hand on a Pro staging environment, 2026-12-15: the VCL byte for byte what Fastly's API gives, `--sub`, `--snippets` (92, dynamic ones read on their own), `--diff=-2..-1`; an integration environment has no Fastly (exit 8). Fastly's API answers 404 to negative versions, so they are resolved from the version list. The credentials: `CONFIG__DEFAULT__SYSTEM__FULL_PAGE_CACHE__FASTLY__FASTLY_SERVICE_ID` / `…_API_KEY`, else `/mnt/shared/fastly_tokens.txt` |
+| `cloud:fastly:versions` | read | Checked | Checked by hand on a Pro staging environment, 2026-12-15 |
 | `cloud:fastly:purge` | write | Skeleton | |
 | `cloud:fastly:acl:list` | read | Skeleton | |
 | `cloud:fastly:acl:add` | write | Skeleton | |

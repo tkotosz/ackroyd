@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ackroyd\Tests\Ports\Cli;
 
 use Ackroyd\Core\EgressIp;
+use Ackroyd\Core\Fastly\FastlyApi;
 use Ackroyd\Core\Home;
 use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\Tunnels;
@@ -48,6 +49,8 @@ final class Run
             Home::class => new Home($home),
             // only the fake SOCKS proxy answers for it; through the fake ssh's, it fails at once
             EgressIp::class => new EgressIp('http://ip.example/', 2),
+            // nothing listens there: a test reaches Fastly only through the fake one it names
+            FastlyApi::class => new FastlyApi('http://127.0.0.1:9', 2),
         ];
     }
 }

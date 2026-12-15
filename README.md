@@ -10,9 +10,10 @@ Ackroyd builds on the official `magento-cloud` command line and borrows its logi
 its own, and never writes or prints a credential.
 
 > **Status:** a skeleton. `cloud:proxy:open`, `cloud:proxy:run`, `cloud:rabbitmq:open`,
-> `cloud:tunnel:list`, `cloud:tunnel:close` and `self-update` work; `cloud:db:query` checks
-> statements but doesn't run them yet; every other command is named, with its options, and answers
-> "not ported yet". [COMMANDS.md](COMMANDS.md) says where each one is.
+> `cloud:tunnel:list`, `cloud:tunnel:close`, `cloud:fastly:vcl`, `cloud:fastly:versions` and
+> `self-update` work; `cloud:db:query` checks statements but doesn't run them yet; every other
+> command is named, with its options, and answers "not ported yet". [COMMANDS.md](COMMANDS.md)
+> says where each one is.
 
 Ackroyd is an independent project, not made or endorsed by Adobe. Adobe and Adobe Commerce are
 trademarks of Adobe.
@@ -48,7 +49,8 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:rabbitmq:open` | tunnel | RabbitMQ's admin page forwarded to a local port, its login checked (printed with `--show-login`); run again, it uses the open tunnel again |
 | `cloud:tunnel:list` | read | The tunnels Ackroyd started, and whether each is up |
 | `cloud:tunnel:close` | tunnel | Closes one tunnel, or all of them |
-| `cloud:fastly:vcl` | read | The active version's generated VCL, its snippets, or a diff |
+| `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`: give an empty one, files already there are overwritten or left), or Fastly's diff between versions (`--diff`); a negative version counts back from the latest |
+| `cloud:fastly:versions` | read | The Fastly service's latest versions: active, locked, updated, comment |
 | `cloud:fastly:purge` | write | Purges a URL, a surrogate key, or everything |
 | `cloud:fastly:acl:list` | read | An edge ACL's entries |
 | `cloud:fastly:acl:add`, `…:remove` | write | Adds or removes an IP or range |
@@ -116,9 +118,10 @@ the data and every message goes to the error output, so a program reads one and 
 | 5 | `magento-cloud` or `ssh` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
-| 8 | Not found (a tunnel's id, an environment's RabbitMQ) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ or Fastly, a Fastly version or subroutine) |
 | 9 | The database statement breaks a rule of `cloud:db:query` |
 | 10 | `self-update` could not update the phar |
+| 11 | Fastly's API failed: the token rejected, no such version |
 | 130 | Stopped with Ctrl+C |
 
 ## Database safety
@@ -150,7 +153,8 @@ All optional, read from the environment:
 | `ACKROYD_IP_CHECK_URL` | The page asked for the egress IP through a proxy; `https://api.ipify.org` when unset |
 | `ACKROYD_BROWSER` | The program `--browser` opens a page with; `open` on macOS, `xdg-open` elsewhere, when unset |
 
-Ackroyd writes only to its own folder: the tunnels it started (`tunnels/`), nothing else.
+Ackroyd writes only to its own folder: the tunnels it started (`tunnels/`), nothing else; and to a
+folder you name with an option (`cloud:fastly:vcl --snippets <folder>`).
 
 ## Windows
 
