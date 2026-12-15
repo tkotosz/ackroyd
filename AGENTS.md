@@ -46,7 +46,8 @@ naming it; a `.phar` is run with `phar.readonly=0`). CI runs all of it on PHP 8.
   exists to give, printed only when an option asks for it: `cloud:rabbitmq:open --show-login`.
 - **Programs run without a shell**, their arguments as a list.
 - **Only the user's folder is written to** (`ACKROYD_HOME`, `~/.ackroyd`); nothing inside the phar,
-  nothing where it runs (the end-to-end tests check both).
+  nothing where it runs (the end-to-end tests check both); and a folder an option names, only when
+  it is given (`cloud:fastly:vcl --snippets <folder>`).
 - **Personal data is printed, not stored:** query results and logs go to the output only, to a
   file only when an option asks for it.
 - **Fixtures are made up:** captured outputs used in tests are scrubbed of tokens, project IDs,

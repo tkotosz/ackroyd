@@ -32,6 +32,8 @@ final readonly class Tool
             'ACKROYD_ALLOW' => '',
             // the proxy is the fake ssh's: nothing listens, the check fails at once, nothing leaves
             'ACKROYD_IP_CHECK_URL' => 'http://ip.example/',
+            // nothing listens there either: the tests never reach Fastly
+            'ACKROYD_FASTLY_API' => 'http://127.0.0.1:9',
             'COLUMNS' => '240',
             ...$environment,
         ]);

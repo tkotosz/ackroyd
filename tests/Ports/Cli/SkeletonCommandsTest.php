@@ -19,8 +19,6 @@ use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryCommand;
 use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryInput;
 use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyCommand;
 use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyInput;
-use Ackroyd\Cloud\Fastly\Vcl\ShowVclCommand;
-use Ackroyd\Cloud\Fastly\Vcl\ShowVclInput;
 use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowLogsInput;
 use Ackroyd\Cloud\Logs\ShowReportCommand;
@@ -48,7 +46,6 @@ final class SkeletonCommandsTest extends TestCase
     /** @return iterable<string, array{class-string, object, string}> */
     public static function skeletons(): iterable
     {
-        yield 'cloud:fastly:vcl' => [ShowVclCommand::class, new ShowVclInput(diff: '12..14'), 'ReadFastlyCredentials'];
         yield 'cloud:fastly:purge' => [
             PurgeFastlyCommand::class,
             new PurgeFastlyInput(all: true, allowProduction: true),
