@@ -12,7 +12,8 @@
 // --pipe` gives three nodes, two on "pair", one on "integration"; with FAKE_NODES set, any other
 // `ssh -- <command>` runs locally in that node's folder of FAKE_NODES
 // (`<environment>/<instance>/home` as HOME, `?/log` as FAKE_ROOT), in UTC, with FAKE_AWK_DIR
-// first on the PATH when set.
+// first on the PATH when set, except a follow (`tail -n 0 -F`) for the project "nofollow", whose
+// connection is closed.
 // Anything else is an error, so a test notices a call it didn't expect.
 
 $args = array_slice($argv, 1);
@@ -70,6 +71,10 @@ if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
         exit(1);
     }
     $command = (string) end($args);
+    if ($option('-p') === 'nofollow' && str_contains($command, 'tail -n 0 -F')) {
+        fwrite(STDERR, "Connection to ssh.example.magento.cloud closed by remote host.\n");
+        exit(255);
+    }
     $nodes = getenv('FAKE_NODES');
     if (!str_contains($command, 'FASTLY') && is_string($nodes) && $nodes !== '') {
         // any other command runs here, as on the node: in its folder of the test's made-up nodes

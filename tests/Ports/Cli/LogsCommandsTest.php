@@ -6,8 +6,8 @@ namespace Ackroyd\Tests\Ports\Cli;
 
 use Ackroyd\Cloud\Logs\CheckLogOptions;
 use Ackroyd\Cloud\Logs\LogScript;
-use Ackroyd\Cloud\Logs\ReadEveryNode;
 use Ackroyd\Cloud\Logs\NewEntries;
+use Ackroyd\Cloud\Logs\ReadEveryNode;
 use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowLogsInput;
 use Ackroyd\Cloud\Logs\ShowOrFollow;
@@ -380,6 +380,39 @@ final class LogsCommandsTest extends TestCase
                 'platform/error from one node: the last 1 of 1 entries.',
                 'Followed platform/error on one node: 0 new entries.',
             ])]),
+            $outcome,
+        );
+    }
+
+    public function testFollowingAFileThatIsNoLogIsRefusedBeforeAnythingIsAsked(): void
+    {
+        self::assertEquals(
+            Outcome::invalid(['log' => CheckLogOptions::LOG_FORMS]),
+            $this->logs(new ShowLogsInput('app/etc/env.php', 'missing', follow: true)),
+        );
+    }
+
+    public function testAFollowNoNodeKeepsUpUntilAStopFailsAndSaysWhy(): void
+    {
+        $started = microtime(true);
+        $answers = new AnswersBy(
+            Answer::to(NewEntries::class, static fn (): null => null),
+            Answer::to(Waiting::class, static fn (): ?Stop => microtime(true) - $started > 15 ? new Stop() : null),
+        );
+
+        $outcome = Run::command(
+            ShowLogsCommand::class,
+            new ShowLogsInput('platform/error', 'nofollow', 'integration', follow: true),
+            $this->home,
+            [LogScript::class => new LogScript('$FAKE_ROOT')],
+            $answers,
+        );
+
+        self::assertEquals(
+            Outcome::failure(
+                'Following platform/error ended: no node is followed any more (0 new entries).',
+                'node 1 ended (exit code 255: Connection to ssh.example.magento.cloud closed by remote host.)',
+            )->exitingWith(ExitCode::CLOUD_FAILED),
             $outcome,
         );
     }

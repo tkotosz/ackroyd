@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ackroyd\Cloud\Logs;
 
 use Ackroyd\Core\Error\CloudCallFailed;
+use Ackroyd\Core\ExitCode;
 use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\RemoteStream;
 use Generator;
@@ -18,8 +19,9 @@ use Turnout\Pipeline\Waiting;
 
 /**
  * The merged entries printed; with `--follow`, printed at once, then every node's new entries as
- * they come (each node running LogScript's `follow`), until Ctrl+C or every node has ended. The
- * remote reads are ended on the way out, whatever ends the follow.
+ * they come (each node running LogScript's `follow`), until Ctrl+C. When every node ends before
+ * that (or none could start), the follow failed (CLOUD_FAILED), and each node's reason is said.
+ * The remote reads are ended on the way out, whatever ends the follow.
  */
 final readonly class ShowOrFollow
 {
@@ -53,21 +55,23 @@ final readonly class ShowOrFollow
             $streams[$node] = [$stream, new FollowedNode($node)];
         }
         try {
-            [$printed, $ended] = yield from $this->follow($log, $streams);
+            [$printed, $ended, $stopped] = yield from $this->follow($log, $streams);
         } finally {
             foreach ($streams as [$stream]) {
                 $stream->stop();
             }
         }
 
-        return $this->said($log, $printed, [...$failed, ...$ended]);
+        return $stopped
+            ? $this->said($log, $printed, [...$failed, ...$ended])
+            : $this->nothingFollowed($log, $printed, [...$failed, ...$ended]);
     }
 
     /**
      * @param array<string, array{RemoteStream, FollowedNode}> $streams
-     * @return Generator<int, NewEntries|Waiting, mixed, array{int, list<string>}> how many entries
-     *     were printed, and the nodes that ended on their own (one without the file is no news:
-     *     the first read said so)
+     * @return Generator<int, NewEntries|Waiting, mixed, array{int, list<string>, bool}> how many
+     *     entries were printed, the nodes that ended on their own (one without the file is no
+     *     news: the first read said so), and whether it was stopped (else every node ended)
      */
     private function follow(MergedLog $log, array $streams): Generator
     {
@@ -96,12 +100,30 @@ final readonly class ShowOrFollow
             }
             $answer = yield from Ask::for($lines === [] ? new Waiting() : new NewEntries($lines));
             if ($answer instanceof Stop) {
-                break;
+                return [$printed, $why, true];
             }
             usleep((int) ($this->pollSeconds * 1_000_000));
         }
 
-        return [$printed, $why];
+        return [$printed, $why, false];
+    }
+
+    /**
+     * Every node ended (or none started) before a Stop: the follow failed, and why is said.
+     *
+     * @param list<string> $why
+     */
+    private function nothingFollowed(MergedLog $log, int $printed, array $why): Outcome
+    {
+        return Outcome::failure(
+            sprintf(
+                'Following %s ended: no node is followed any more (%d new %s).',
+                $log->request->log,
+                $printed,
+                $printed === 1 ? 'entry' : 'entries',
+            ),
+            ...($why === [] ? ['No node had the log to follow.'] : $why),
+        )->exitingWith(ExitCode::CLOUD_FAILED);
     }
 
     /** @param list<string> $failed */
