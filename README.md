@@ -9,21 +9,21 @@ Mesh and App Builder logs.
 Ackroyd builds on the official `magento-cloud` command line and borrows its login: it has none of
 its own, and never writes or prints a credential.
 
-> **Status:** a skeleton. `cloud:proxy:open`, `cloud:proxy:run`, `cloud:rabbitmq:open`,
-> `cloud:tunnel:list`, `cloud:tunnel:close`, `cloud:fastly:vcl`, `cloud:fastly:versions`,
-> `cloud:logs`, `cloud:logs:list`, `cloud:logs:report` and `self-update` work; `cloud:db:query`
-> checks statements but doesn't run them yet; every other command is named, with its options, and
-> answers "not ported yet". [COMMANDS.md](COMMANDS.md) says where each one is.
+> **Status:** not every command is ported yet. Those marked *not ported* in the table below are
+> named, with their options, and answer "not ported yet" (exit code 4).
+> [COMMANDS.md](COMMANDS.md) tracks each command.
 
 Ackroyd is an independent project, not made or endorsed by Adobe. Adobe and Adobe Commerce are
 trademarks of Adobe.
 
 ## Requirements
 
-- PHP 8.4 or newer, on the command line (on Windows: in WSL, see below).
+- PHP 8.4 or newer, with the curl extension, on the command line (on Windows: in WSL, see below).
 - `magento-cloud`, logged in (`magento-cloud auth:info`), and `ssh`.
 
 ## Install
+
+There is no release yet: until there is, build the phar from source (see "From source").
 
 Download `ackroyd.phar` from the latest release, make it executable and put it on your `PATH`:
 
@@ -38,7 +38,8 @@ The phar checks the PHP version and extensions it needs before anything else.
 
 ## Commands
 
-`ackroyd list` shows every command with its kind; `ackroyd help <command>` its arguments and options.
+`ackroyd list` shows every command with its kind; `ackroyd help <command>` its arguments, options
+and details.
 Commands that work on an environment take `-p <project>` and `-e <environment>` as `magento-cloud`
 does, and leave them out to use the project and branch of the folder they run in.
 
@@ -49,17 +50,17 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:rabbitmq:open` | tunnel | RabbitMQ's admin page forwarded to a local port, its login checked (printed with `--show-login`); run again, it uses the open tunnel again |
 | `cloud:tunnel:list` | read | The tunnels Ackroyd started, and whether each is up |
 | `cloud:tunnel:close` | tunnel | Closes one tunnel, or all of them |
-| `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`: give an empty one, files already there are overwritten or left), or Fastly's diff between versions (`--diff`); a negative version counts back from the latest |
+| `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`), or a diff between versions (`--diff`) |
 | `cloud:fastly:versions` | read | The Fastly service's latest versions: active, locked, updated, comment |
-| `cloud:fastly:purge` | write | Purges a URL, a surrogate key, or everything |
-| `cloud:fastly:acl:list` | read | An edge ACL's entries |
-| `cloud:fastly:acl:add`, `…:remove` | write | Adds or removes an IP or range |
-| `cloud:db:query` | read | One read-only statement (see "Database safety") |
-| `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node (and its log, when several are given: `cloud:logs exception graphql_exception system`); whole entries (a stack trace stays with its message) filtered on the server by `--grep`, `--since`, `--level`; rotated and .gz files read when `--since` reaches them; the last `--lines`; `--count` gives how many matched a day instead; `--follow` (`-f`) then prints every node's new entries as they come, until Ctrl+C (exit 6 when every node ends before that). Reads only logs: a name, `platform/<name>`, or a `.log` file under `var/log/` or `/var/log/` |
-| `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them, the latest changed first: nodes, size, last change, rotated files and how far back they go |
-| `cloud:logs:report` | read | An error report, from whichever node has it, its JSON shown as message, fields and trace |
-| `mesh:logs` | read | API Mesh requests (edge meshes) |
-| `appbuilder:logs` | read | App Builder (I/O Runtime) activations |
+| `cloud:fastly:purge` | write | Purges a URL, a surrogate key, or everything (*not ported*) |
+| `cloud:fastly:acl:list` | read | An edge ACL's entries (*not ported*) |
+| `cloud:fastly:acl:add`, `…:remove` | write | Adds or removes an IP or range (*not ported*) |
+| `cloud:db:query` | read | One read-only statement (see "Database safety"; checks it, doesn't run it yet) |
+| `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log or several, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
+| `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them: size, last change, rotated files |
+| `cloud:logs:report` | read | An error report from whichever node has it: message, fields and trace |
+| `mesh:logs` | read | API Mesh requests (edge meshes) (*not ported*) |
+| `appbuilder:logs` | read | App Builder (I/O Runtime) activations (*not ported*) |
 | `self-update` | write | Replaces the phar with the latest release |
 
 ```text
@@ -105,7 +106,7 @@ the data and every message goes to the error output, so a program reads one and 
 - **Production is a separate step:** a command that works on an environment whose type is
   production (the API's word, not the environment's name) asks to confirm in a terminal. Without
   a terminal (an agent, a script, `-n`) it is refused unless `--allow-production` is given. The
-  tunnel commands have it; the `write` commands will.
+  `tunnel`, `exec` and `write` commands that reach an environment have it.
 
 ### Exit codes
 
@@ -113,13 +114,13 @@ the data and every message goes to the error output, so a program reads one and 
 |---|---|
 | 0 | Done |
 | 1 | Failed (the message says why) |
-| 2 | Used wrongly: a missing argument, a value of the wrong type |
+| 2 | Used wrongly: a missing argument, a value of the wrong type, a `--grep` the nodes can't compile |
 | 3 | Refused: `ACKROYD_ALLOW` leaves the kind out, or a production environment was not confirmed |
 | 4 | Not ported yet |
 | 5 | `magento-cloud` or `ssh` is not installed or not on the `PATH` |
-| 6 | `magento-cloud` failed: not logged in, no such project or environment |
+| 6 | `magento-cloud` failed: not logged in, no such project or environment; every node of a `--follow` ended |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
-| 8 | Not found (a tunnel's id, an environment's RabbitMQ or Fastly, a Fastly version or subroutine) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ or Fastly, a Fastly version or subroutine, a log, an error report) |
 | 9 | The database statement breaks a rule of `cloud:db:query` |
 | 10 | `self-update` could not update the phar |
 | 11 | Fastly's API failed: the token rejected, no such version |
@@ -127,7 +128,8 @@ the data and every message goes to the error output, so a program reads one and 
 
 ## Database safety
 
-`cloud:db:query` runs one statement, through four layers:
+`cloud:db:query` runs one statement, through four layers (3 and 4 work; 1 and 2 are not ported yet,
+so it doesn't run statements yet):
 
 1. **A read-only database user**, when the environment has one (a replica first). The only real
    guarantee.
@@ -139,7 +141,7 @@ the data and every message goes to the error output, so a program reads one and 
 4. **The server protected:** a time limit on the statement (`--seconds`, 30 by default) and a
    `LIMIT` added to a `SELECT` that has none (`--rows`, 100 by default).
 
-Rows are printed only; they are written to a file only when an option asks for it.
+Rows are printed, never stored.
 
 ## Settings
 
@@ -154,8 +156,9 @@ All optional, read from the environment:
 | `ACKROYD_IP_CHECK_URL` | The page asked for the egress IP through a proxy; `https://api.ipify.org` when unset |
 | `ACKROYD_BROWSER` | The program `--browser` opens a page with; `open` on macOS, `xdg-open` elsewhere, when unset |
 
-Ackroyd writes only to its own folder: the tunnels it started (`tunnels/`), nothing else; and to a
-folder you name with an option (`cloud:fastly:vcl --snippets <folder>`).
+Ackroyd writes only to its own folder (the tunnels it started, in `tunnels/`), to a folder you
+name with an option (`cloud:fastly:vcl --snippets <folder>`), and to the phar itself on
+`self-update`.
 
 ## Windows
 
