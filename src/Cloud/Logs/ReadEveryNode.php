@@ -26,7 +26,7 @@ final readonly class ReadEveryNode
 
     public function __invoke(LogNodes $nodes): NodeLogs|NoSuchLog|BadLogOptions|CloudCallFailed|ToolMissing
     {
-        $printed = $this->magentoCloud->runOnEach($nodes->nodes, $this->script->for($nodes->request));
+        $printed = $this->magentoCloud->runOnEach($nodes->nodes, $this->script->read($nodes->request));
         $logs = [];
         foreach ($printed as $at => $output) {
             if (!is_string($output)) {
@@ -42,6 +42,6 @@ final readonly class ReadEveryNode
 
         return $logs === [] || $found === []
             ? new NoSuchLog($nodes->request->log, $logs[0]->missing ?? $nodes->request->log)
-            : new NodeLogs($nodes->request, $logs);
+            : new NodeLogs($nodes->request, $logs, $nodes->nodes);
     }
 }

@@ -7,6 +7,7 @@ namespace Ackroyd\Core;
 use Ackroyd\Core\Error\CloudCallFailed;
 use Ackroyd\Core\Error\ToolMissing;
 use Symfony\Component\Process\Exception\ExceptionInterface;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Tkotosz\NoThrow\NoThrow;
 
@@ -54,6 +55,27 @@ final readonly class MagentoCloud
     public function runOn(Target $target, string $command): string|CloudCallFailed|ToolMissing
     {
         return $this->run(['ssh', '--no-interaction', ...$target->options(), '--', $command]);
+    }
+
+    /**
+     * A command started on an instance over `magento-cloud ssh`, to be read as it prints
+     * (RemoteStream), with no time limit: it runs until stopped.
+     */
+    public function stream(Target $target, string $command): RemoteStream|CloudCallFailed
+    {
+        $setsid = new ExecutableFinder()->find('setsid');
+        $arguments = ['ssh', '--no-interaction', ...$target->options(), '--', $command];
+        $process = new Process(
+            $setsid === null ? [$this->binary, ...$arguments] : [$setsid, $this->binary, ...$arguments],
+            timeout: null,
+        );
+        try {
+            $process->start();
+        } catch (ExceptionInterface $failed) {
+            return new CloudCallFailed(implode(' ', array_slice($arguments, 0, 2)), -1, $failed->getMessage());
+        }
+
+        return new RemoteStream($process, $setsid !== null);
     }
 
     /**

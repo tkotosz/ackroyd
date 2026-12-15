@@ -4,17 +4,14 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Logs;
 
-use Turnout\Console\Outcome;
-use Turnout\Console\Tone;
-
 /**
  * The nodes' entries merged by their time (an entry's lines kept together, the nodes' order kept
- * for the same time), the last `--lines` of them printed, each line prefixed with its node when
- * more than one was read; how many matched, and the nodes without the file, as notes.
+ * for the same time), the last `--lines` of them as lines, each prefixed with its node when more
+ * than one was read; how many matched, and the nodes without the file, said beside them.
  */
 final readonly class MergeByTime
 {
-    public function __invoke(NodeLogs $logs): Outcome
+    public function __invoke(NodeLogs $logs): MergedLog
     {
         $request = $logs->request;
         $entries = [];
@@ -48,12 +45,12 @@ final readonly class MergeByTime
                 $matched,
                 $filtered ? ' that matched' : '',
             );
-        $outcome = Outcome::text(...$lines)->with(Tone::Note, $note);
+        $warning = match (count($missing)) {
+            0 => null,
+            1 => "Node $missing[0] has no $request->log.",
+            default => 'Nodes ' . implode(', ', $missing) . " have no $request->log.",
+        };
 
-        return $missing === []
-            ? $outcome
-            : $outcome->with(Tone::Warning, count($missing) === 1
-                ? "Node $missing[0] has no $request->log."
-                : 'Nodes ' . implode(', ', $missing) . " have no $request->log.");
+        return new MergedLog($request, $lines, $note, $warning, $logs->targets, $prefixed);
     }
 }

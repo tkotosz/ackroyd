@@ -7,9 +7,11 @@ namespace Ackroyd\Tests\Unit\Core;
 use Ackroyd\Core\Error\CloudCallFailed;
 use Ackroyd\Core\Error\ToolMissing;
 use Ackroyd\Core\MagentoCloud;
+use Ackroyd\Core\RemoteStream;
 use Ackroyd\Core\Target;
 use Ackroyd\Tests\Folders;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 use function Safe\chmod;
 use function Safe\file_put_contents;
@@ -44,6 +46,46 @@ final class MagentoCloudTest extends TestCase
     public function testTheCertificateIsLoaded(): void
     {
         self::assertNull(new MagentoCloud(Folders::fake('magento-cloud'))->loadSshCertificate());
+    }
+
+    public function testAStreamIsReadAsItPrintsAndSaysWhyItEnded(): void
+    {
+        $nodes = Folders::make('nodes');
+        $_ENV['FAKE_NODES'] = $nodes;
+        $stream = new MagentoCloud(Folders::fake('magento-cloud'))
+            ->stream(new Target('abc', 'main'), 'echo printed; printf "a\nb\nc\nd\n" >&2; exit 3');
+        self::assertInstanceOf(RemoteStream::class, $stream);
+        for ($try = 0; $try < 100 && $stream->running(); ++$try) {
+            usleep(50_000);
+        }
+
+        self::assertFalse($stream->running());
+        self::assertSame("printed\n", $stream->read());
+        self::assertSame('', $stream->read());
+        self::assertSame('exit code 3: b c d', $stream->ended());
+        unset($_ENV['FAKE_NODES']);
+        Folders::remove($nodes);
+    }
+
+    public function testAStoppedStreamEndsWithAllItStarted(): void
+    {
+        $nodes = Folders::make('nodes');
+        $_ENV['FAKE_NODES'] = $nodes;
+        $marker = 'ckroyd-test-' . bin2hex(random_bytes(4));
+        $stream = new MagentoCloud(Folders::fake('magento-cloud'))
+            ->stream(new Target('abc', 'main'), "sh -c 'sleep 30; echo a$marker' & wait");
+        self::assertInstanceOf(RemoteStream::class, $stream);
+        usleep(300_000);
+
+        $stream->stop();
+        usleep(200_000);
+
+        self::assertFalse($stream->running());
+        $left = new Process(['pgrep', '-f', "a$marker"]);
+        $left->run();
+        self::assertSame('', $left->getOutput(), 'nothing it started is left running');
+        unset($_ENV['FAKE_NODES']);
+        Folders::remove($nodes);
     }
 
     public function testAnEnvironmentsTypeIsAskedWithoutTheInstance(): void

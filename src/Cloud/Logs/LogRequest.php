@@ -7,7 +7,10 @@ namespace Ackroyd\Cloud\Logs;
 use Ackroyd\Core\Target;
 use Tkotosz\NoThrow\NoThrow;
 
-/** What to read, checked: the log, where, and the filters (`since` as `YYYY-MM-DDTHH:MM:SS`, UTC). */
+/**
+ * What to read, checked: the log, where, the filters (`since` as `YYYY-MM-DDTHH:MM:SS`, UTC), how
+ * many entries, and whether to follow it after.
+ */
 final readonly class LogRequest
 {
     #[NoThrow]
@@ -18,6 +21,7 @@ final readonly class LogRequest
         public ?string $level,
         public ?string $grep,
         public int $lines,
+        public bool $follow = false,
     ) {
     }
 }

@@ -11,7 +11,7 @@ its own, and never writes or prints a credential.
 
 > **Status:** a skeleton. `cloud:proxy:open`, `cloud:proxy:run`, `cloud:rabbitmq:open`,
 > `cloud:tunnel:list`, `cloud:tunnel:close`, `cloud:fastly:vcl`, `cloud:fastly:versions`,
-> `cloud:logs` (not `--follow` yet), `cloud:logs:report` and `self-update` work; `cloud:db:query`
+> `cloud:logs`, `cloud:logs:report` and `self-update` work; `cloud:db:query`
 > checks statements but doesn't run them yet; every other command is named, with its options, and
 > answers "not ported yet". [COMMANDS.md](COMMANDS.md) says where each one is.
 
@@ -55,7 +55,7 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:fastly:acl:list` | read | An edge ACL's entries |
 | `cloud:fastly:acl:add`, `…:remove` | write | Adds or removes an IP or range |
 | `cloud:db:query` | read | One read-only statement (see "Database safety") |
-| `cloud:logs` | read | A log from every node at once, merged by time, each line prefixed with its node; whole entries (a stack trace stays with its message) filtered on the server by `--grep`, `--since`, `--level`; rotated and .gz files read when `--since` reaches them; the last `--lines`. Reads only logs: a name, `platform/<name>`, or a `.log` file under `var/log/` or `/var/log/` |
+| `cloud:logs` | read | A log from every node at once, merged by time, each line prefixed with its node; whole entries (a stack trace stays with its message) filtered on the server by `--grep`, `--since`, `--level`; rotated and .gz files read when `--since` reaches them; the last `--lines`; `--follow` (`-f`) then prints every node's new entries as they come, until Ctrl+C (exit 6 when every node ends before that). Reads only logs: a name, `platform/<name>`, or a `.log` file under `var/log/` or `/var/log/` |
 | `cloud:logs:report` | read | An error report, from whichever node has it, its JSON shown as message, fields and trace |
 | `mesh:logs` | read | API Mesh requests (edge meshes) |
 | `appbuilder:logs` | read | App Builder (I/O Runtime) activations |
