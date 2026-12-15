@@ -32,10 +32,14 @@ BOX=/path/to/box.phar vendor/bin/phpunit --group phar   # builds the phar with B
 vendor/bin/phpstan analyse            # level max, Turnout's extension, phpat
 vendor/bin/phpcs                      # PSR-12; vendor/bin/phpcbf fixes most of it
 infection --threads=max               # mutation testing, 95% of covered mutants at least
+infection --threads=max --git-diff-lines --git-diff-base=origin/main --ignore-msi-with-no-mutations
+                                      # the same on the lines a branch changes: what a PR's CI runs
 ```
 
 Infection needs a coverage driver (pcov). The phar tests need Box (`box` on the `PATH`, or `BOX`
-naming it; a `.phar` is run with `phar.readonly=0`). CI runs all of it on PHP 8.4 and 8.5.
+naming it; a `.phar` is run with `phar.readonly=0`). CI runs all of it on PHP 8.4 and 8.5; mutation
+testing on PHP 8.4, in a pull request on the lines it changes only, on `main` on all the code (an
+escaped mutant there is fixed in a pull request of its own).
 
 ## Rules
 
