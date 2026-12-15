@@ -7,17 +7,22 @@ namespace Ackroyd\Cloud\Logs;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * The script each node runs for `cloud:logs` (a POSIX shell and awk: Pro nodes have gawk,
- * integration ones mawk, so no extension of either). It finds the log's file (and, with a time to
- * start from, the rotated files modified since), reads them oldest first, groups the lines into
- * entries (a line without a time of its own belongs to the entry above it), keeps the entries
- * that match, and prints the last ones. Only those travel.
+ * The scripts each node runs for `cloud:logs` (a POSIX shell and awk: Pro nodes have gawk,
+ * integration ones mawk, so no extension of either). Both find the log's file and group its lines
+ * into entries (a line without a time of its own belongs to the entry above it), keeping the
+ * entries that match; only those travel.
  *
- * What it prints, one record a line: `\032` when the node's awk can't compile `--grep`;
- * `\034<path>` when the file is not there; `\035<n>` the number of entries that matched; then
+ * - `read`: the file (and, with a time to start from, the rotated files modified since) read
+ *   oldest first, and the last entries that match printed.
+ * - `follow`: the new lines of the file (`tail -F`, through rotations), each entry printed once
+ *   the next begins or a tick comes. A tick (`\037`, every few seconds) is printed too, so the
+ *   script notices a closed connection and ends, its `tail` with it.
+ *
+ * What they print, one record a line: `\032` when the node's awk can't compile `--grep`;
+ * `\034<path>` when the file is not there; `\035<n>` the number of entries that matched (`read`);
  * each entry, its first line `\036<time>\t<line>` (the time as `YYYY-MM-DDTHH:MM:SS`, with the
  * fraction of a second when the log has one, empty when it has no time), its other lines as they
- * are.
+ * are; `\037` a tick (`follow`).
  *
  * It reads only a log: `<name>` (var/log/<name>.log), `platform/<name>`, a file under `var/log/`
  * or `/var/log/` (CheckLogOptions lets nothing else through; anything else ends it here too).
@@ -30,15 +35,32 @@ final readonly class LogScript
     public const string MISSING = "\034";
     public const string MATCHED = "\035";
     public const string ENTRY = "\036";
+    public const string TICK = "\037";
 
-    /** @param string $root the platform's log folder, `/var/log` (the tests name their own) */
+    /**
+     * @param string $root the platform's log folder, `/var/log` (the tests name their own)
+     * @param string $tick seconds between a follow's ticks
+     */
     #[NoThrow]
-    public function __construct(private string $root = '/var/log')
+    public function __construct(private string $root = '/var/log', private string $tick = '2')
     {
     }
 
     #[NoThrow]
-    public function for(LogRequest $request): string
+    public function read(LogRequest $request): string
+    {
+        return $this->values($request) . self::FILE . self::READ . self::FUNCTIONS . self::READ_AWK . "'\n";
+    }
+
+    #[NoThrow]
+    public function follow(LogRequest $request): string
+    {
+        return $this->values($request) . 'TICK=' . self::quoted($this->tick) . "\n"
+            . self::FILE . self::FOLLOW . self::FUNCTIONS . self::FOLLOW_AWK . "'\n";
+    }
+
+    #[NoThrow]
+    private function values(LogRequest $request): string
     {
         $values = [
             'LOG' => $request->log,
@@ -52,7 +74,7 @@ final readonly class LogScript
             $assignments .= "$name=" . self::quoted($value) . "\n";
         }
 
-        return $assignments . "ROOT=\"$this->root\"\n" . self::SCRIPT . self::AWK . "'\n";
+        return $assignments . "ROOT=\"$this->root\"\n";
     }
 
     /** A value as one word for a POSIX shell: single-quoted, a quote in it closed and escaped. */
@@ -62,7 +84,7 @@ final readonly class LogScript
         return "'" . str_replace("'", "'\\''", $value) . "'";
     }
 
-    private const string SCRIPT = <<<'SH'
+    private const string FILE = <<<'SH'
         if [ -n "$GREP" ] && ! printf 'x\n' | ACK_GREP="$GREP" awk \
             'BEGIN { g = tolower(ENVIRON["ACK_GREP"]) } $0 ~ g { n++ }' >/dev/null 2>&1; then
             printf '\032\n'; exit 0
@@ -79,6 +101,10 @@ final readonly class LogScript
             *) file="$HOME/var/log/${LOG%.log}.log" ;;
         esac
         if [ ! -e "$file" ]; then printf '\034%s\n' "$file"; exit 0; fi
+
+        SH;
+
+    private const string READ = <<<'SH'
         {
             if [ -n "$SINCE" ]; then
                 find "$(dirname "$file")" -maxdepth 1 -name "$(basename "$file").[0-9]*" \
@@ -91,7 +117,20 @@ final readonly class LogScript
 
         SH;
 
-    private const string AWK = <<<'AWK'
+    // mawk reads a pipe a buffer at a time unless asked not to; gawk knows no -W interactive
+    private const string FOLLOW = <<<'SH'
+        case "$(awk -W version 2>&1)" in *mawk*) set -- -W interactive ;; *) set -- ;; esac
+        {
+            trap '' PIPE
+            tail -n 0 -F -- "$file" 2>/dev/null &
+            following=$!
+            while printf '\037\n'; do sleep "$TICK"; done
+            kill "$following" 2>/dev/null
+        } | ACK_LEVEL="$LEVEL" ACK_GREP="$GREP" awk "$@" '
+
+        SH;
+
+    private const string FUNCTIONS = <<<'AWK'
         function fraction(line, at,   rest) {
             rest = substr(line, at)
             if (rest !~ /^\.[0-9]/) return ""
@@ -118,14 +157,16 @@ final readonly class LogScript
             n = split(s, parts, ".")
             return parts[n]
         }
-        function flush(   keep, l) {
-            if (lines == 0) return
-            keep = 1
-            if (SINCE != "" && (time == "" || time < SINCE)) keep = 0
-            if (keep && LEVEL != "") { l = level(first); keep = (l in RANK) && RANK[l] >= RANK[LEVEL] }
-            if (keep && GREP != "") keep = (tolower(text) ~ GREP)
-            if (keep) { matched++; kept[matched % LAST] = "\036" time "\t" text }
-            lines = 0
+        function matches(   l) {
+            if (SINCE != "" && (time == "" || time < SINCE)) return 0
+            if (LEVEL != "") { l = level(first); if (!(l in RANK) || RANK[l] < RANK[LEVEL]) return 0 }
+            if (GREP != "" && tolower(text) !~ GREP) return 0
+            return 1
+        }
+        function take(line,   t) {
+            t = stamp(line)
+            if (t != "" || lines == 0) { done(); time = t; first = line; text = line; lines = 1 }
+            else { text = text "\n" line; lines++ }
         }
         BEGIN {
             SINCE = ENVIRON["ACK_SINCE"]; LEVEL = toupper(ENVIRON["ACK_LEVEL"])
@@ -134,15 +175,28 @@ final readonly class LogScript
             for (i = 1; i <= n; i++) RANK[names[i]] = i
             matched = 0; lines = 0
         }
-        {
-            t = stamp($0)
-            if (t != "" || lines == 0) { flush(); time = t; first = $0; text = $0; lines = 1 }
-            else { text = text "\n" $0; lines++ }
+
+        AWK;
+
+    private const string READ_AWK = <<<'AWK'
+        function done() {
+            if (lines > 0 && matches()) { matched++; kept[matched % LAST] = "\036" time "\t" text }
+            lines = 0
         }
+        { take($0) }
         END {
-            flush()
+            done()
             printf "\035%d\n", matched
             for (i = (matched > LAST ? matched - LAST + 1 : 1); i <= matched; i++) print kept[i % LAST]
         }
+        AWK;
+
+    private const string FOLLOW_AWK = <<<'AWK'
+        function done() {
+            if (lines > 0 && matches()) { print "\036" time "\t" text; fflush() }
+            lines = 0
+        }
+        $0 == "\037" { done(); print "\037"; fflush(); next }
+        { take($0) }
         AWK;
 }

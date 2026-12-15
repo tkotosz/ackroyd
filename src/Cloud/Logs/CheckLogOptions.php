@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Logs;
 
-use Ackroyd\Core\NotPortedYet;
 use Ackroyd\Core\Target;
 use Tkotosz\NoThrow\NoThrow;
 
@@ -12,7 +11,7 @@ use Tkotosz\NoThrow\NoThrow;
  * The command line checked before anything is asked: the log is a name (`exception`),
  * `platform/<name>`, or a `.log` file under Magento's `var/log/` or the platform's `/var/log/`,
  * nothing else (no `..`): a log, never `app/etc/env.php` or a token file. `--since` is a time or
- * how long ago; `--level` a level; `--lines` at least 1. `--follow` is not ported yet.
+ * how long ago; `--level` a level; `--lines` at least 1.
  */
 final readonly class CheckLogOptions
 {
@@ -26,11 +25,8 @@ final readonly class CheckLogOptions
     }
 
     #[NoThrow]
-    public function __invoke(ShowLogsInput $input): LogRequest|BadLogOptions|NotPortedYet
+    public function __invoke(ShowLogsInput $input): LogRequest|BadLogOptions
     {
-        if ($input->follow) {
-            return new NotPortedYet(FollowEntries::class);
-        }
         $problems = [];
         if (!self::isLog($input->log)) {
             $problems['log'] = self::LOG_FORMS;
@@ -56,6 +52,7 @@ final readonly class CheckLogOptions
                 $level,
                 $input->grep === '' ? null : $input->grep,
                 $input->lines,
+                $input->follow,
             );
     }
 

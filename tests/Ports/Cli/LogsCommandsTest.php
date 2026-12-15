@@ -7,19 +7,27 @@ namespace Ackroyd\Tests\Ports\Cli;
 use Ackroyd\Cloud\Logs\CheckLogOptions;
 use Ackroyd\Cloud\Logs\LogScript;
 use Ackroyd\Cloud\Logs\ReadEveryNode;
+use Ackroyd\Cloud\Logs\NewEntries;
 use Ackroyd\Cloud\Logs\ShowLogsCommand;
 use Ackroyd\Cloud\Logs\ShowLogsInput;
+use Ackroyd\Cloud\Logs\ShowOrFollow;
 use Ackroyd\Cloud\Logs\ShowReportCommand;
 use Ackroyd\Cloud\Logs\ShowReportInput;
 use Ackroyd\Core\ExitCode;
+use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Tests\Folders;
 use DateTimeImmutable;
 use DateTimeZone;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 use Turnout\Console\Message;
 use Turnout\Console\Outcome;
 use Turnout\Console\Tone;
+use Turnout\Pipeline\Answer;
+use Turnout\Pipeline\AnswersBy;
+use Turnout\Pipeline\Stop;
+use Turnout\Pipeline\Waiting;
 
 use function Safe\file_put_contents;
 use function Safe\gzencode;
@@ -276,11 +284,103 @@ final class LogsCommandsTest extends TestCase
         );
     }
 
-    public function testFollowIsNotPortedYet(): void
+    #[DataProvider('awks')]
+    public function testFollowingPrintsEveryNodesNewMatchingEntriesAsTheyCome(string $awk): void
     {
+        $this->use($awk);
+        $printed = [];
+        $waited = 0;
+        $started = microtime(true);
+        $appended = false;
+        $answers = new AnswersBy(
+            Answer::to(NewEntries::class, static function (NewEntries $new) use (&$printed): null {
+                array_push($printed, ...$new->lines);
+
+                return null;
+            }),
+            Answer::to(Waiting::class, function () use (&$waited, &$appended, &$printed, $started): ?Stop {
+                ++$waited;
+                // tail -F has started on every node by then
+                if (!$appended && microtime(true) - $started > 1.5) {
+                    $this->append('staging/1/home/var/log/system.log', <<<'LOG'
+                        [2026-12-15T10:00:05+00:00] main.ERROR: appended on one [] []
+                        [2026-12-15T10:00:05+00:00] main.INFO: not this one [] []
+
+                        LOG);
+                    $this->append('staging/2/home/var/log/system.log', <<<'LOG'
+                        [2026-12-15T10:00:06+00:00] main.INFO: appended on two
+                        with a second line []
+
+
+                        LOG);
+                    $appended = true;
+                }
+
+                return count($printed) >= 3 || microtime(true) - $started > 15 ? new Stop() : null;
+            }),
+        );
+
+        $outcome = Run::command(
+            ShowLogsCommand::class,
+            new ShowLogsInput('system', 'abc', 'staging', grep: 'appended', follow: true),
+            $this->home,
+            [
+                LogScript::class => new LogScript('$FAKE_ROOT', '0.2'),
+                ShowOrFollow::class => new ShowOrFollow(
+                    new MagentoCloud(Folders::fake('magento-cloud')),
+                    new LogScript('$FAKE_ROOT', '0.2'),
+                    0.05,
+                ),
+            ],
+            $answers,
+        );
+
+        $one = array_search('1| [2026-12-15T10:00:05+00:00] main.ERROR: appended on one [] []', $printed, true);
+        $two = array_search('2| [2026-12-15T10:00:06+00:00] main.INFO: appended on two', $printed, true);
+        self::assertCount(3, $printed, implode("\n", $printed));
+        self::assertIsInt($one);
+        self::assertIsInt($two);
+        self::assertSame('2| with a second line []', $printed[$two + 1] ?? null);
         self::assertEquals(
-            NotPortedOutcome::of('FollowEntries'),
-            $this->logs(new ShowLogsInput('system', follow: true)),
+            new Outcome(0, [new Message(Tone::Note, [
+                'No entry of system matched, on 3 nodes.',
+                'Followed system on 3 nodes: 2 new entries.',
+            ])]),
+            $outcome,
+        );
+        self::assertGreaterThan(0, $waited);
+        usleep(600_000);
+        $left = new Process(['pgrep', '-f', $this->nodes]);
+        $left->run();
+        self::assertSame('', $left->getOutput(), 'the follow ended what it started on every node');
+    }
+
+    public function testTheLastEntriesArePrintedFirstAndStopEndsTheFollowRightAway(): void
+    {
+        $printed = [];
+        $answers = new AnswersBy(
+            Answer::to(NewEntries::class, static function (NewEntries $new) use (&$printed): Stop {
+                array_push($printed, ...$new->lines);
+
+                return new Stop();
+            }),
+        );
+
+        $outcome = Run::command(
+            ShowLogsCommand::class,
+            new ShowLogsInput('platform/error', 'abc', 'integration', follow: true),
+            $this->home,
+            [LogScript::class => new LogScript('$FAKE_ROOT')],
+            $answers,
+        );
+
+        self::assertSame(['2026/12/15 10:00:06 [error] 1#0: *1 made-up error'], $printed);
+        self::assertEquals(
+            new Outcome(0, [new Message(Tone::Note, [
+                'platform/error from one node: the last 1 of 1 entries.',
+                'Followed platform/error on one node: 0 new entries.',
+            ])]),
+            $outcome,
         );
     }
 
@@ -442,6 +542,11 @@ final class LogsCommandsTest extends TestCase
             "[2026-12-15 10:00:01.000000] Launching command 'one'.\n\n"
             . "[2026-12-15 10:01:01.000000] Launching command 'two'.\n\n",
         );
+    }
+
+    private function append(string $path, string $content): void
+    {
+        file_put_contents("$this->nodes/$path", $content, FILE_APPEND);
     }
 
     private function file(string $path, string $content, ?string $modified = null): void
