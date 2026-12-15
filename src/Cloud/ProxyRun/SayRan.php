@@ -45,6 +45,6 @@ final readonly class SayRan
             ]);
         }
 
-        return new Outcome($ran->exitCode, $messages);
+        return new Outcome(Outcome::SUCCESS, $messages)->passingThrough($ran->exitCode);
     }
 }
