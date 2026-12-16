@@ -12,9 +12,11 @@
         </testsuite>
     </testsuites>
     <groups>
-        <!-- the tests of the phar build it with Box first: run them with the group phar (the "Phar" job in CI) -->
+        <!-- the tests of the phar build it with Box first: run them with the group phar (the "Phar" job in CI);
+             those of the group mariadb need a throwaway MariaDB, named by ACKROYD_TEST_MARIADB (the "MariaDB" job) -->
         <exclude>
             <group>phar</group>
+            <group>mariadb</group>
         </exclude>
     </groups>
     <source>

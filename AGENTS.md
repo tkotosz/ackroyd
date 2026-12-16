@@ -29,6 +29,8 @@ on it.
 composer install
 vendor/bin/phpunit                    # unit, port and end-to-end tests on the binary
 BOX=/path/to/box.phar vendor/bin/phpunit --group phar   # builds the phar with Box, runs it
+ACKROYD_TEST_MARIADB=mysql://user:password@127.0.0.1:3306/db vendor/bin/phpunit --group mariadb
+                                      # cloud:db:query's script on a throwaway MariaDB (it writes there)
 vendor/bin/phpstan analyse            # level max, Turnout's extension, phpat
 vendor/bin/phpcs                      # PSR-12; vendor/bin/phpcbf fixes most of it
 infection --threads=max               # mutation testing, 95% of covered mutants at least
@@ -37,7 +39,11 @@ infection --threads=max --git-diff-lines --git-diff-base=origin/main --ignore-ms
 ```
 
 Infection needs a coverage driver (pcov). The phar tests need Box (`box` on the `PATH`, or `BOX`
-naming it; a `.phar` is run with `phar.readonly=0`). CI runs all of it on PHP 8.4 and 8.5; mutation
+naming it; a `.phar` is run with `phar.readonly=0`). The MariaDB tests need a database they may
+write to, its user with every privilege on it, as on an environment: `docker run -d -p
+127.0.0.1:3306:3306 -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE=db -e MARIADB_USER=user
+-e MARIADB_PASSWORD=password mariadb:11.8`; never a real environment's. CI runs all of it on PHP
+8.4 and 8.5 (MariaDB on 8.4); mutation
 testing on PHP 8.4, in a pull request on the lines it changes only, on `main` on all the code (an
 escaped mutant there is fixed in a pull request of its own).
 

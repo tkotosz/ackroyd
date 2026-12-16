@@ -18,6 +18,10 @@ final readonly class LimitStatement
     #[NoThrow]
     public function __invoke(Query $query): LimitedQuery
     {
-        return new LimitedQuery($query, $this->statements->limited($query->statement, $query->rows, $query->seconds));
+        return new LimitedQuery(
+            $query,
+            $this->statements->limited($query->statement, $query->rows, $query->seconds),
+            $this->statements->addsLimit($query->statement),
+        );
     }
 }

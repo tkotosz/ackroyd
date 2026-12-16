@@ -150,6 +150,19 @@ final class MagentoCloudTest extends TestCase
         Folders::remove(dirname($script));
     }
 
+    public function testACommandsOwnTimeoutReplacesTheUsualOne(): void
+    {
+        $script = Folders::make('mc') . '/magento-cloud';
+        file_put_contents($script, "#!/bin/sh\nsleep 5\n");
+        chmod($script, 0o755);
+
+        $failed = new MagentoCloud($script, timeout: 60)->runOn(new Target(), 'true', 0.2);
+
+        self::assertInstanceOf(CloudCallFailed::class, $failed);
+        self::assertSame(-1, $failed->exitCode);
+        Folders::remove(dirname($script));
+    }
+
     public function testTheOptionsLeaveOutWhatIsNotGiven(): void
     {
         self::assertSame([], new Target()->options());

@@ -162,15 +162,24 @@ final readonly class Statements
     public function limited(Statement $statement, int $rows, int $seconds): string
     {
         $text = $statement->text;
-        $hasLimit = false;
-        foreach ($statement->topLevel() as $token) {
-            $hasLimit = $hasLimit || $token->is('LIMIT');
-        }
-        if (in_array($statement->kind(), ['SELECT', 'WITH'], true) && !$hasLimit) {
+        if ($this->addsLimit($statement)) {
             $text .= "\nLIMIT $rows";
         }
 
         return "SET STATEMENT max_statement_time=$seconds FOR\n$text";
+    }
+
+    /** Whether `limited()` adds a `LIMIT`: a SELECT or WITH without one of its own. */
+    #[NoThrow]
+    public function addsLimit(Statement $statement): bool
+    {
+        foreach ($statement->topLevel() as $token) {
+            if ($token->is('LIMIT')) {
+                return false;
+            }
+        }
+
+        return in_array($statement->kind(), ['SELECT', 'WITH'], true);
     }
 
     /**
