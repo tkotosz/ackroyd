@@ -6,11 +6,6 @@ namespace Ackroyd\Tests\Ports\Cli;
 
 use Ackroyd\AppBuilder\Logs\ShowActivationsCommand;
 use Ackroyd\AppBuilder\Logs\ShowActivationsInput;
-use Ackroyd\Cloud\Db\Query\FindReadOnlyUser;
-use Ackroyd\Cloud\Db\Query\LimitedQuery;
-use Ackroyd\Cloud\Db\Query\Query;
-use Ackroyd\Cloud\Db\Query\QueryInput;
-use Ackroyd\Cloud\Db\Query\RunReadOnly;
 use Ackroyd\Cloud\Fastly\AclAdd\AddAclEntryCommand;
 use Ackroyd\Cloud\Fastly\AclAdd\AddAclEntryInput;
 use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryCommand;
@@ -95,17 +90,6 @@ final class SkeletonCommandsTest extends TestCase
             ++$steps;
         }
         self::assertGreaterThanOrEqual(2, $steps);
-    }
-
-    public function testTheDatabaseStepsAreNotPortedYet(): void
-    {
-        $statement = new Statements()->one('SELECT 1');
-        self::assertInstanceOf(Statement::class, $statement);
-        $query = new LimitedQuery(new Query(new QueryInput('SELECT 1'), $statement, 1, 1), 'SELECT 1');
-
-        self::assertEquals(new NotPortedYet(FindReadOnlyUser::class), new FindReadOnlyUser()($query));
-        self::assertEquals(new NotPortedYet(RunReadOnly::class), new RunReadOnly()($query));
-        self::assertSame('RunReadOnly', new NotPortedYet(RunReadOnly::class)->stepName());
     }
 
     /** @param class-string $class */

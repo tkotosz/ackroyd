@@ -86,6 +86,43 @@ jobs:
       - name: The phar says its version
         run: php build/ackroyd.phar --version
 
+  # cloud:db:query's script on a real MariaDB (tests/Unit/Cloud/Db/QueryScriptOnMariaDbTest.php):
+  # it reads, and its read-only transaction refuses every write. The version Adobe Commerce Cloud runs.
+  mariadb:
+    name: MariaDB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root-not-used
+          MARIADB_DATABASE: shop
+          MARIADB_USER: app
+          MARIADB_PASSWORD: app-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: pdo_mysql
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Run the query script on MariaDB
+        env:
+          ACKROYD_TEST_MARIADB: mysql://app:app-password@127.0.0.1:3306/shop
+        run: vendor/bin/phpunit --group mariadb --fail-on-skipped
+
   style:
     name: Code style
     runs-on: ubuntu-24.04

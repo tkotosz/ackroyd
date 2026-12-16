@@ -11,8 +11,10 @@ use Ackroyd\Tests\Folders;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Turnout\Console\Outcome;
+use Turnout\Console\Table;
+use Turnout\Console\Tone;
 
-/** cloud:db:query: its rules answered; a statement that passes them reaches the steps not ported yet. */
+/** cloud:db:query: its rules answered; a statement that passes them run on the (fake) environment. */
 final class QueryCommandTest extends TestCase
 {
     private string $home;
@@ -72,11 +74,136 @@ final class QueryCommandTest extends TestCase
         );
     }
 
-    public function testAStatementThatReadsReachesTheStepsNotPortedYet(): void
+    public function testRowsAreReadFromTheReplicaInAReadOnlyTransaction(): void
     {
         self::assertEquals(
-            NotPortedOutcome::of('FindReadOnlyUser'),
-            Run::command(QueryCommand::class, new QueryInput('SELECT * FROM t', rows: 5, seconds: 9), $this->home),
+            Outcome::table(new Table(['entity_id', 'sku', 'entity_id (2)', 'price'], [
+                [1, 'MADE-UP-1', 7, '9.50'],
+                [2, 'MADE-UP-2', 8, null],
+            ]))->with(Tone::Note, '2 rows read from database-slave (a replica), in a read-only transaction.'),
+            $this->query(new QueryInput('SELECT * FROM t', project: 'abc', environment: 'staging')),
         );
+    }
+
+    public function testWithoutAReplicaThePrimaryIsRead(): void
+    {
+        $outcome = $this->query(new QueryInput('SELECT * FROM t', project: 'abc', environment: 'integration'));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(
+            ['2 rows read from database, in a read-only transaction.'],
+            $outcome->messages[0]->lines,
+        );
+    }
+
+    public function testNoRowsIsAnEmptyTable(): void
+    {
+        self::assertEquals(
+            Outcome::table(new Table(['entity_id'], []))
+                ->with(Tone::Note, '0 rows read from database-slave (a replica), in a read-only transaction.'),
+            $this->query(new QueryInput('SELECT entity_id FROM t', project: 'abc', environment: 'empty')),
+        );
+    }
+
+    public function testTheStatementIsSentWithItsLimits(): void
+    {
+        self::assertEquals(
+            Outcome::table(new Table(['sql'], [["SET STATEMENT max_statement_time=9 FOR\nSELECT * FROM t\nLIMIT 5"]]))
+                ->with(Tone::Note, '1 row read from database, in a read-only transaction.'),
+            $this->query(new QueryInput('SELECT * FROM t;', environment: 'echo', rows: 5, seconds: 9)),
+        );
+    }
+
+    public function testRowsAsManyAsTheLimitAddedMayHaveBeenCut(): void
+    {
+        $outcome = $this->query(new QueryInput('SELECT * FROM t', environment: 'staging', rows: 2));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(
+            ['2 rows read from database-slave (a replica), in a read-only transaction. '
+                . 'The statement had no LIMIT: LIMIT 2 was added, there may be more (--rows).'],
+            $outcome->messages[0]->lines,
+        );
+    }
+
+    public function testAStatementsOwnLimitIsNotCalledCut(): void
+    {
+        $outcome = $this->query(new QueryInput('SELECT * FROM t LIMIT 2', environment: 'staging', rows: 2));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(
+            ['2 rows read from database-slave (a replica), in a read-only transaction.'],
+            $outcome->messages[0]->lines,
+        );
+    }
+
+    public function testAnEnvironmentWithoutADatabaseIsNotFound(): void
+    {
+        self::assertEquals(
+            Outcome::failure(
+                'The environment has no database relationship (database-slave or database); '
+                . 'its relationships: opensearch, rabbitmq.',
+            )->exitingWith(ExitCode::NOT_FOUND),
+            $this->query(new QueryInput('SELECT 1', environment: 'nodb')),
+        );
+    }
+
+    public function testAWriteTheReadOnlyTransactionRefusesIsRefused(): void
+    {
+        self::assertEquals(
+            Outcome::failure(
+                'The database refused the statement: it writes, in a read-only transaction (database-slave).',
+                'SQLSTATE[25006]: Read only sql transaction: 1792 Cannot execute statement in a READ ONLY transaction',
+            )->exitingWith(ExitCode::STATEMENT_REFUSED),
+            $this->query(new QueryInput('SELECT 1', environment: 'readonly')),
+        );
+    }
+
+    public function testAStatementPastItsTimeSaysHowToGiveItMore(): void
+    {
+        self::assertEquals(
+            Outcome::failure(
+                'The statement ran longer than 7 seconds on database-slave and was stopped.',
+                'Give it longer with --seconds, or make it lighter (a narrower WHERE, an index).',
+            ),
+            $this->query(new QueryInput('SELECT 1', environment: 'slow', seconds: 7)),
+        );
+    }
+
+    public function testAFailedStatementSaysWhatTheDatabaseSaid(): void
+    {
+        self::assertEquals(
+            Outcome::failure(
+                'The statement failed on database-slave.',
+                "SQLSTATE[42000]: Syntax error or access violation: 1064 You have an error in your SQL syntax "
+                . "near 'FORM t' at line 1",
+            ),
+            $this->query(new QueryInput('SELECT * FORM t', environment: 'syntax')),
+        );
+    }
+
+    public function testAnAnswerThatIsNotTheScriptsIsAFailure(): void
+    {
+        self::assertEquals(
+            Outcome::failure(
+                'The statement failed on the environment.',
+                "The node's answer is not the query script's: {not json",
+            ),
+            $this->query(new QueryInput('SELECT 1', environment: 'garbled')),
+        );
+    }
+
+    public function testAFailedSshIsMagentoCloudsFailure(): void
+    {
+        $outcome = $this->query(new QueryInput('SELECT 1', environment: 'nophp'));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(ExitCode::CLOUD_FAILED, $outcome->code);
+        self::assertStringContainsString('sh: 1: php: not found', implode("\n", $outcome->messages[0]->lines));
+    }
+
+    private function query(QueryInput $input): mixed
+    {
+        return Run::command(QueryCommand::class, $input, $this->home);
     }
 }

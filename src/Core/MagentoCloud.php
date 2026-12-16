@@ -51,10 +51,11 @@ final readonly class MagentoCloud
     /**
      * What a command printed, run on the environment (or one instance) over `magento-cloud ssh`.
      * The command is the remote shell's; its output may hold a credential: kept in memory only.
+     * A timeout (seconds) replaces the usual one, for a command that may take longer.
      */
-    public function runOn(Target $target, string $command): string|CloudCallFailed|ToolMissing
+    public function runOn(Target $target, string $command, ?float $timeout = null): string|CloudCallFailed|ToolMissing
     {
-        return $this->run(['ssh', '--no-interaction', ...$target->options(), '--', $command]);
+        return $this->run(['ssh', '--no-interaction', ...$target->options(), '--', $command], $timeout);
     }
 
     /**
@@ -161,17 +162,17 @@ final readonly class MagentoCloud
      * @param list<string> $arguments
      * @return string|CloudCallFailed|ToolMissing what it printed on its output, or why it failed
      */
-    private function run(array $arguments): string|CloudCallFailed|ToolMissing
+    private function run(array $arguments, ?float $timeout = null): string|CloudCallFailed|ToolMissing
     {
-        $process = $this->start($arguments);
+        $process = $this->start($arguments, $timeout);
 
         return $process instanceof Process ? $this->finish($process, $arguments) : $process;
     }
 
     /** @param list<string> $arguments */
-    private function start(array $arguments): Process|CloudCallFailed
+    private function start(array $arguments, ?float $timeout = null): Process|CloudCallFailed
     {
-        $process = new Process([$this->binary, ...$arguments], timeout: $this->timeout);
+        $process = new Process([$this->binary, ...$arguments], timeout: $timeout ?? $this->timeout);
         try {
             $process->start();
         } catch (ExceptionInterface $failed) {

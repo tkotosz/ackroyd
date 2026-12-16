@@ -9,7 +9,10 @@
 // "integration", from the tokens file on "tokensfile" (its lines ending in CRLF), the variables
 // before the file on "both", a service without a token on "half", Fastly services for the ACL
 // tests on "inactive", "noacls", "oneacl", "aclsfail" and "entriesfail", a wrong token for the project
-// "badtoken"), and the project "missing" is not found, as the real one says it. `ssh --all
+// "badtoken"), and the project "missing" is not found, as the real one says it. `cloud:db:query`'s
+// script is answered by environment (rows from the replica; "echo" gives back the statement sent;
+// "integration" rows from `database`, "empty" none, "nodb" no database, "readonly", "slow" and
+// "syntax" MariaDB's errors, "garbled" no JSON, "nophp" no php). `ssh --all
 // --pipe` gives three nodes, two on "pair", one on "integration"; with FAKE_NODES set, any other
 // `ssh -- <command>` runs locally in that node's folder of FAKE_NODES
 // (`<environment>/<instance>/home` as HOME, `?/log` as FAKE_ROOT), in UTC, with FAKE_AWK_DIR
@@ -72,6 +75,29 @@ if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
         exit(1);
     }
     $command = (string) end($args);
+    if (str_contains($command, '| php -d display_errors=stderr --')) {
+        // cloud:db:query's script: a made-up answer by environment; "echo" gives back the statement it was sent
+        preg_match("/ -- '([A-Za-z0-9+\\/=]*)'/", $command, $sent);
+        $rows = ['columns' => ['entity_id', 'sku', 'entity_id', 'price'], 'rows' => [[1, 'MADE-UP-1', 7, '9.50'], [2, 'MADE-UP-2', 8, null]]];
+        $answer = match ($option('-e')) {
+            'echo' => ['relationship' => 'database', 'columns' => ['sql'], 'rows' => [[base64_decode($sent[1] ?? '')]]],
+            'integration' => ['relationship' => 'database', ...$rows],
+            'empty' => ['relationship' => 'database-slave', 'columns' => ['entity_id'], 'rows' => []],
+            'nodb' => ['missing' => ['opensearch', 'rabbitmq']],
+            'readonly' => ['relationship' => 'database-slave', 'code' => 1792, 'failed' => 'SQLSTATE[25006]: Read only sql transaction: 1792 Cannot execute statement in a READ ONLY transaction'],
+            'slow' => ['relationship' => 'database-slave', 'code' => 1969, 'failed' => 'SQLSTATE[70100]: <<Unknown error>>: 1969 Query execution was interrupted (max_statement_time exceeded)'],
+            'syntax' => ['relationship' => 'database-slave', 'code' => 1064, 'failed' => "SQLSTATE[42000]: Syntax error or access violation: 1064 You have an error in your SQL syntax near 'FORM t' at line 1"],
+            'garbled' => null,
+            'nophp' => false,
+            default => ['relationship' => 'database-slave', ...$rows],
+        };
+        if ($answer === false) {
+            fwrite(STDERR, "sh: 1: php: not found\n");
+            exit(1);
+        }
+        echo $answer === null ? "Welcome to the node\n{not json\n" : "Welcome to the node\n" . json_encode($answer) . "\n";
+        exit(0);
+    }
     if ($option('-p') === 'nofollow' && str_contains($command, 'tail -n 0 -F')) {
         fwrite(STDERR, "Connection to ssh.example.magento.cloud closed by remote host.\n");
         exit(255);
