@@ -54,6 +54,25 @@ final class QueryScriptTest extends TestCase
         self::assertSame('database', $answer['relationship'] ?? null);
     }
 
+    public function testWithPrimaryThePrimaryIsChosenThoughThereIsAReplica(): void
+    {
+        $answer = self::answer(
+            'SELECT 1',
+            ['database-slave' => [self::closed()], 'database' => [self::closed()]],
+            primary: true,
+        );
+
+        self::assertSame('database', $answer['relationship'] ?? null);
+    }
+
+    public function testWithPrimaryAReplicaAloneIsNoDatabase(): void
+    {
+        self::assertSame(
+            ['missing' => ['database-slave']],
+            self::answer('SELECT 1', ['database-slave' => [self::closed()]], primary: true),
+        );
+    }
+
     public function testAFailedConnectionSaysWhyButNotTheLogin(): void
     {
         $answer = self::answer('SELECT 1', ['database' => [self::closed()]]);
@@ -80,11 +99,15 @@ final class QueryScriptTest extends TestCase
         self::assertSame(['id', 'big', '7'], $read->columns);
     }
 
-    public function testNoDatabaseNamesTheRelationshipsThereAre(): void
+    public function testNoDatabaseNamesTheRelationshipsLookedForAndThereAre(): void
     {
         self::assertEquals(
-            new NoDatabase(['redis', 'opensearch']),
+            new NoDatabase(['database-slave', 'database'], ['redis', 'opensearch']),
             new QueryScript()->read(self::query(), '{"missing":["redis",1,"opensearch"]}'),
+        );
+        self::assertEquals(
+            new NoDatabase(['database'], []),
+            new QueryScript()->read(self::query(new QueryInput('SELECT 1', primary: true)), '{"missing":[]}'),
         );
     }
 
@@ -156,12 +179,12 @@ final class QueryScriptTest extends TestCase
         );
     }
 
-    private static function query(): LimitedQuery
+    private static function query(?QueryInput $input = null): LimitedQuery
     {
         $statement = new Statements()->one('SELECT 1');
         self::assertInstanceOf(Statement::class, $statement);
 
-        return new LimitedQuery(new Query(new QueryInput('SELECT 1'), $statement, 1, 1), 'SELECT 1', false);
+        return new LimitedQuery(new Query($input ?? new QueryInput('SELECT 1'), $statement, 1, 1), 'SELECT 1', false);
     }
 
     /** @return array<string, mixed> where nothing listens */
@@ -183,13 +206,17 @@ final class QueryScriptTest extends TestCase
      * @param array<string, mixed>|null $relationships
      * @return array<mixed>
      */
-    public static function answer(string $sql, ?array $relationships): array
+    public static function answer(string $sql, ?array $relationships, bool $primary = false): array
     {
         $environment = ['PATH' => (string) getenv('PATH')];
         if ($relationships !== null) {
             $environment['MAGENTO_CLOUD_RELATIONSHIPS'] = base64_encode(json_encode($relationships));
         }
-        $process = new Process(['sh', '-c', new QueryScript()->command($sql)], env: $environment, timeout: 30);
+        $process = new Process(
+            ['sh', '-c', new QueryScript()->command($sql, $primary)],
+            env: $environment,
+            timeout: 30,
+        );
         $process->run();
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $answer = json_decode($process->getOutput(), true);

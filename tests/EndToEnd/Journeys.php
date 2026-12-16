@@ -101,6 +101,21 @@ final class Journeys
         Assert::assertSame(ExitCode::STATEMENT_REFUSED, $tool->run(['cloud:db:query', 'DROP TABLE x'])->code);
     }
 
+    /** A statement piped in, as `cloud:db:query -` reads it: sent to the node as it was written. */
+    public static function aStatementIsReadFromTheStandardInput(Tool $tool): void
+    {
+        $ran = $tool->piped(
+            "SELECT 'it''s'\nFROM t;\n",
+            ['cloud:db:query', '-', '-e', 'echo', '--rows', '3', '--format', 'json'],
+        );
+
+        Assert::assertSame(0, $ran->code, $ran->errors);
+        Assert::assertSame(
+            [['sql' => "SET STATEMENT max_statement_time=30 FOR\nSELECT 'it''s'\nFROM t\nLIMIT 3"]],
+            json_decode($ran->output, true),
+        );
+    }
+
     /**
      * Without a terminal (an agent, a script) or with `-n`, a production environment is refused:
      * nobody can confirm it; `--allow-production` is the one way on.

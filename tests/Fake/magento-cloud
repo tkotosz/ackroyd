@@ -10,7 +10,8 @@
 // before the file on "both", a service without a token on "half", Fastly services for the ACL
 // tests on "inactive", "noacls", "oneacl", "aclsfail" and "entriesfail", a wrong token for the project
 // "badtoken"), and the project "missing" is not found, as the real one says it. `cloud:db:query`'s
-// script is answered by environment (rows from the replica; "echo" gives back the statement sent;
+// script is answered by environment (rows from the replica, from `database` when only it is asked
+// for; "echo" gives back the statement sent;
 // "integration" rows from `database`, "empty" none, "nodb" no database, "readonly", "slow" and
 // "syntax" MariaDB's errors, "garbled" no JSON, "nophp" no php). `ssh --all
 // --pipe` gives three nodes, two on "pair", one on "integration"; with FAKE_NODES set, any other
@@ -89,7 +90,8 @@ if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
             'syntax' => ['relationship' => 'database-slave', 'code' => 1064, 'failed' => "SQLSTATE[42000]: Syntax error or access violation: 1064 You have an error in your SQL syntax near 'FORM t' at line 1"],
             'garbled' => null,
             'nophp' => false,
-            default => ['relationship' => 'database-slave', ...$rows],
+            // the replica when it was asked for (not with --primary)
+            default => ['relationship' => str_contains($command, "' database-slave ") ? 'database-slave' : 'database', ...$rows],
         };
         if ($answer === false) {
             fwrite(STDERR, "sh: 1: php: not found\n");

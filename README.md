@@ -55,7 +55,7 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:fastly:purge` | write | Purges a URL, a surrogate key, or everything (*not ported*) |
 | `cloud:fastly:acl:list` | read | The active version's edge ACLs with how many entries each has, one ACL's entries (`<acl>`), or the entries holding an IP and whether each ACL matches it (`--ip`, ranges and negated entries included) |
 | `cloud:fastly:acl:add`, `…:remove` | write | Adds or removes an IP or range (*not ported*) |
-| `cloud:db:query` | read | One read-only statement on the replica (else the primary), its rows as a table (see "Database safety"): `--rows` the `LIMIT` added when it has none, `--seconds` its time limit |
+| `cloud:db:query` | read | One read-only statement on the replica (else the primary; `--primary` for rows written a moment ago), its rows as a table (see "Database safety"): `--rows` the `LIMIT` added when it has none, `--seconds` its time limit; `-` as the statement reads it from the standard input |
 | `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log or several, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
 | `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them: size, last change, rotated files |
 | `cloud:logs:report` | read | An error report from whichever node has it: message, fields and trace |
@@ -131,10 +131,11 @@ the data and every message goes to the error output, so a program reads one and 
 `cloud:db:query` runs one statement, on the environment over SSH, through four layers:
 
 1. **The replica, when there is one** (the `database-slave` relationship, else `database`), so a
-   heavy read doesn't slow the primary. It is no guarantee: on a Pro cluster it is another node of
-   the same Galera cluster, with the same user and every privilege on the database, so it would
-   take a write. A read-only database user would be the real guarantee; the environments give
-   the application's user only.
+   heavy read doesn't slow the primary. It can be a moment behind the primary: `--primary` reads
+   `database` instead, for rows written a moment ago. The replica is no guarantee: on a Pro cluster
+   it is another node of the same Galera cluster, with the same user and every privilege on the
+   database, so it would take a write. A read-only database user would be the real guarantee; the
+   environments give the application's user only.
 2. **A read-only transaction** around the statement, rolled back. MariaDB refuses any write in it,
    one hidden in a stored function too: that is exit code 9, as a rule's refusal is.
 3. **The rules:** exactly one statement (quotes and comments understood), one that only reads
@@ -147,6 +148,13 @@ the data and every message goes to the error output, so a program reads one and 
 The statement is run by PHP on the node (PDO), not by the `mysql` client: there are no client
 commands (`\!`, `\.`), and multi-statements are off, so the server runs one statement at most. The
 database login is read there, from the environment's relationships, and never leaves the node.
+
+A long statement, or one with quotes a shell would change, can be piped in: `-` as the statement
+reads it from the standard input, under the same rules.
+
+```sh
+ackroyd cloud:db:query - < orders.sql
+```
 
 Rows are printed, never stored. A NULL is an empty cell in the table; `--format json` tells it
 from an empty string.

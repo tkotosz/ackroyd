@@ -15,7 +15,7 @@ final readonly class ReportNoDatabase
         $has = $missing->relationships === [] ? 'none' : implode(', ', $missing->relationships);
 
         return Outcome::failure(
-            'The environment has no database relationship (' . implode(' or ', QueryScript::RELATIONSHIPS)
+            'The environment has no database relationship (' . implode(' or ', $missing->wanted)
             . "); its relationships: $has.",
         )->exitingWith(ExitCode::NOT_FOUND);
     }

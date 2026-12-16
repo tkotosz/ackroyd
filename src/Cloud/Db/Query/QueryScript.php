@@ -16,7 +16,8 @@ use function Safe\json_decode;
  *
  * On the node it takes the database's login from the environment's relationships
  * (`MAGENTO_CLOUD_RELATIONSHIPS`), so the login never leaves the node: the first relationship of
- * those named that the environment has (`database-slave`, a replica, before `database`). It
+ * those named that the environment has (`database-slave`, a replica, before `database`; only
+ * `database` with `--primary`). It
  * connects with PDO, which sends the statement to the server as it is: no client in between that
  * runs commands of its own (the `mysql` client's `\!`), and multi-statements off, so the server
  * runs one statement at most. The statement runs in a read-only transaction (layer 2), rolled back.
@@ -30,6 +31,9 @@ final readonly class QueryScript
 {
     /** The relationships looked for, in order: the replica first. */
     public const array RELATIONSHIPS = ['database-slave', 'database'];
+
+    /** The one relationship looked for with `--primary`. */
+    public const string PRIMARY = 'database';
 
     /** MariaDB's error when a statement would write in a read-only transaction. */
     public const int READ_ONLY_TRANSACTION = 1792;
@@ -97,18 +101,30 @@ final readonly class QueryScript
         PHP;
 
     /**
-     * The node's shell command: the script decoded and run by `php`, the statement its argument.
+     * The node's shell command: the script decoded and run by `php`, the statement its argument,
+     * then the relationships it looks for.
      * A shell's 127 (`php` not found) would read as `magento-cloud` missing: any failure is 1.
      */
     #[NoThrow]
-    public function command(string $sql): string
+    public function command(string $sql, bool $primary): string
     {
         return sprintf(
             "printf %%s '%s' | base64 -d | php -d display_errors=stderr -- '%s' %s || exit 1",
             base64_encode(self::PHP),
             base64_encode($sql),
-            implode(' ', self::RELATIONSHIPS),
+            implode(' ', self::relationships($primary)),
         );
+    }
+
+    /**
+     * The relationships looked for, in order.
+     *
+     * @return non-empty-list<string>
+     */
+    #[NoThrow]
+    private static function relationships(bool $primary): array
+    {
+        return $primary ? [self::PRIMARY] : self::RELATIONSHIPS;
     }
 
     /** What the script printed read: its line of JSON, the last line (a node may greet first). */
@@ -123,7 +139,10 @@ final readonly class QueryScript
         }
         $answer = is_array($answer) ? $answer : [];
         if (is_array($answer['missing'] ?? null)) {
-            return new NoDatabase(array_values(array_filter($answer['missing'], is_string(...))));
+            return new NoDatabase(
+                self::relationships($query->query->input->primary),
+                array_values(array_filter($answer['missing'], is_string(...))),
+            );
         }
         $relationship = is_string($answer['relationship'] ?? null) ? $answer['relationship'] : '';
         if (is_string($answer['failed'] ?? null)) {
