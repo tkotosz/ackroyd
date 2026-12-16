@@ -53,7 +53,7 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`), or a diff between versions (`--diff`) |
 | `cloud:fastly:versions` | read | The Fastly service's latest versions: active, locked, updated, comment |
 | `cloud:fastly:purge` | write | Purges a URL, a surrogate key, or everything (*not ported*) |
-| `cloud:fastly:acl:list` | read | An edge ACL's entries (*not ported*) |
+| `cloud:fastly:acl:list` | read | The active version's edge ACLs with how many entries each has, one ACL's entries (`<acl>`), or the entries holding an IP and whether each ACL matches it (`--ip`, ranges and negated entries included) |
 | `cloud:fastly:acl:add`, `…:remove` | write | Adds or removes an IP or range (*not ported*) |
 | `cloud:db:query` | read | One read-only statement (see "Database safety"; checks it, doesn't run it yet) |
 | `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log or several, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
@@ -120,7 +120,7 @@ the data and every message goes to the error output, so a program reads one and 
 | 5 | `magento-cloud` or `ssh` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment; every node of a `--follow` ended |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
-| 8 | Not found (a tunnel's id, an environment's RabbitMQ or Fastly, a Fastly version or subroutine, a log, an error report) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ or Fastly, a Fastly version, subroutine or ACL, a log, an error report) |
 | 9 | The database statement breaks a rule of `cloud:db:query` |
 | 10 | `self-update` could not update the phar |
 | 11 | Fastly's API failed: the token rejected, no such version |

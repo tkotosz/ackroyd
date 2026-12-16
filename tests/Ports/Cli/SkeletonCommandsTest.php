@@ -13,8 +13,6 @@ use Ackroyd\Cloud\Db\Query\QueryInput;
 use Ackroyd\Cloud\Db\Query\RunReadOnly;
 use Ackroyd\Cloud\Fastly\AclAdd\AddAclEntryCommand;
 use Ackroyd\Cloud\Fastly\AclAdd\AddAclEntryInput;
-use Ackroyd\Cloud\Fastly\AclList\ListAclCommand;
-use Ackroyd\Cloud\Fastly\AclList\ListAclInput;
 use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryCommand;
 use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryInput;
 use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyCommand;
@@ -45,11 +43,6 @@ final class SkeletonCommandsTest extends TestCase
         yield 'cloud:fastly:purge' => [
             PurgeFastlyCommand::class,
             new PurgeFastlyInput(all: true, allowProduction: true),
-            'ReadFastlyCredentials',
-        ];
-        yield 'cloud:fastly:acl:list' => [
-            ListAclCommand::class,
-            new ListAclInput('allowlist'),
             'ReadFastlyCredentials',
         ];
         yield 'cloud:fastly:acl:add' => [
