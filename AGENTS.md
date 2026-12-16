@@ -20,7 +20,6 @@ on it.
 - `tests/Unit/`, `tests/Ports/Cli/` (each command's pipeline on input objects, its collaborators
   pointed at the fakes), `tests/EndToEnd/` (the binary, and the phar built with Box: group `phar`),
   `tests/Fake/` (stand-ins for `magento-cloud`, `ssh` and a release server).
-- `windows/wsl-run.ps1`: runs a command in WSL from Windows, quoting-proof.
 - `COMMANDS.md`: every command and its state. `PORTING.md`: how a command is ported.
 
 ## Checks
