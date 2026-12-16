@@ -18,7 +18,7 @@ trademarks of Adobe.
 
 ## Requirements
 
-- PHP 8.4 or newer, with the curl extension, on the command line (on Windows: in WSL, see below).
+- PHP 8.4 or newer, with the curl extension, on the command line.
 - `magento-cloud`, logged in (`magento-cloud auth:info`), and `ssh`.
 
 ## Install
@@ -159,17 +159,6 @@ All optional, read from the environment:
 Ackroyd writes only to its own folder (the tunnels it started, in `tunnels/`), to a folder you
 name with an option (`cloud:fastly:vcl --snippets <folder>`), and to the phar itself on
 `self-update`.
-
-## Windows
-
-Run Ackroyd in WSL, where PHP is. `windows/wsl-run.ps1` runs a command there exactly as written:
-it passes the command as base64, so no layer of quoting (PowerShell, `wsl`, bash) can change it.
-
-```powershell
-.\windows\wsl-run.ps1 @'
-ackroyd cloud:db:query "SELECT entity_id FROM sales_order WHERE increment_id = '000000042'"
-'@
-```
 
 ## From source
 
