@@ -12,7 +12,8 @@ use Tkotosz\NoThrow\NoThrow;
 
 /**
  * Layers 1 and 2: the statement run on the environment over SSH by QueryScript, on the replica
- * when there is one, in a read-only transaction; the rows it read, kept in memory only.
+ * when there is one (the primary with `--primary`), in a read-only transaction; the rows it read,
+ * kept in memory only.
  */
 final readonly class RunReadOnly
 {
@@ -29,7 +30,7 @@ final readonly class RunReadOnly
         $input = $query->query->input;
         $ran = $this->cloud->runOn(
             new Target($input->project, $input->environment),
-            $this->script->command($query->sql),
+            $this->script->command($query->sql, $input->primary),
             $query->query->seconds + self::MARGIN,
         );
 

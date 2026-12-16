@@ -7,12 +7,15 @@ namespace Ackroyd\Cloud\Db\Query;
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Pipeline\DomainError;
 
-/** The environment has no database relationship (`database-slave` or `database`). */
+/** The environment has none of the database relationships looked for (`database-slave`, `database`). */
 final readonly class NoDatabase implements DomainError
 {
-    /** @param list<string> $relationships the ones it has */
+    /**
+     * @param non-empty-list<string> $wanted the ones looked for
+     * @param list<string> $relationships the ones it has
+     */
     #[NoThrow]
-    public function __construct(public array $relationships)
+    public function __construct(public array $wanted, public array $relationships)
     {
     }
 }

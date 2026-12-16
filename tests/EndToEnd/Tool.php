@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ackroyd\Tests\EndToEnd;
 
 use Ackroyd\Tests\Folders;
+use Symfony\Component\Process\Process;
 use Turnout\Testing\CommandLineResult;
 use Turnout\Testing\CommandLines;
 
@@ -25,7 +26,33 @@ final readonly class Tool
      */
     public function run(array $arguments, array $environment = []): CommandLineResult
     {
-        return CommandLines::process([...$this->binary, ...$arguments], $this->folder, [
+        return CommandLines::process(
+            [...$this->binary, ...$arguments],
+            $this->folder,
+            $this->environment($environment),
+        );
+    }
+
+    /**
+     * Run with what is given piped to its standard input.
+     *
+     * @param list<string> $arguments
+     */
+    public function piped(string $input, array $arguments): CommandLineResult
+    {
+        $process = new Process([...$this->binary, ...$arguments], $this->folder, $this->environment([]), $input, 60);
+        $process->run();
+
+        return new CommandLineResult((int) $process->getExitCode(), $process->getOutput(), $process->getErrorOutput());
+    }
+
+    /**
+     * @param array<string, string> $environment
+     * @return array<string, string>
+     */
+    private function environment(array $environment): array
+    {
+        return [
             'ACKROYD_HOME' => $this->home,
             'ACKROYD_MAGENTO_CLOUD' => Folders::fake('magento-cloud'),
             'ACKROYD_SSH' => Folders::fake('ssh'),
@@ -36,6 +63,6 @@ final readonly class Tool
             'ACKROYD_FASTLY_API' => 'http://127.0.0.1:9',
             'COLUMNS' => '240',
             ...$environment,
-        ]);
+        ];
     }
 }

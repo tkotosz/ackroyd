@@ -7,6 +7,7 @@ namespace Ackroyd\Tests\Ports\Cli;
 use Ackroyd\Cloud\Db\Query\QueryCommand;
 use Ackroyd\Cloud\Db\Query\QueryInput;
 use Ackroyd\Core\ExitCode;
+use Ackroyd\Core\StandardInput;
 use Ackroyd\Tests\Folders;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -96,6 +97,49 @@ final class QueryCommandTest extends TestCase
         );
     }
 
+    public function testWithPrimaryThePrimaryIsReadThoughThereIsAReplica(): void
+    {
+        $outcome = $this->query(new QueryInput('SELECT * FROM t', environment: 'staging', primary: true));
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(
+            ['2 rows read from database, in a read-only transaction.'],
+            $outcome->messages[0]->lines,
+        );
+    }
+
+    public function testADashReadsTheStatementFromTheStandardInput(): void
+    {
+        $piped = new StandardInput('data://text/plain;base64,' . base64_encode("SELECT *\nFROM t;\n"));
+
+        $sent = "SET STATEMENT max_statement_time=30 FOR\nSELECT *\nFROM t\nLIMIT 100";
+
+        self::assertEquals(
+            Outcome::table(new Table(['sql'], [[$sent]]))
+                ->with(Tone::Note, '1 row read from database, in a read-only transaction.'),
+            Run::command(
+                QueryCommand::class,
+                new QueryInput('-', environment: 'echo'),
+                $this->home,
+                [StandardInput::class => $piped],
+            ),
+        );
+    }
+
+    public function testNothingOnTheStandardInputIsRefused(): void
+    {
+        self::assertEquals(
+            Outcome::failure('There is no statement: it is empty, or only comments.')
+                ->exitingWith(ExitCode::STATEMENT_REFUSED),
+            Run::command(
+                QueryCommand::class,
+                new QueryInput('-', environment: 'echo'),
+                $this->home,
+                [StandardInput::class => new StandardInput('data://text/plain,')],
+            ),
+        );
+    }
+
     public function testNoRowsIsAnEmptyTable(): void
     {
         self::assertEquals(
@@ -145,6 +189,12 @@ final class QueryCommandTest extends TestCase
                 . 'its relationships: opensearch, rabbitmq.',
             )->exitingWith(ExitCode::NOT_FOUND),
             $this->query(new QueryInput('SELECT 1', environment: 'nodb')),
+        );
+        self::assertEquals(
+            Outcome::failure(
+                'The environment has no database relationship (database); its relationships: opensearch, rabbitmq.',
+            )->exitingWith(ExitCode::NOT_FOUND),
+            $this->query(new QueryInput('SELECT 1', environment: 'nodb', primary: true)),
         );
     }
 

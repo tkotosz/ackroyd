@@ -105,6 +105,11 @@ final class PharTest extends TestCase
         Journeys::aFailureHasItsOwnExitCode($this->tool);
     }
 
+    public function testAStatementIsReadFromTheStandardInput(): void
+    {
+        Journeys::aStatementIsReadFromTheStandardInput($this->tool);
+    }
+
     public function testProductionWithoutATerminalNeedsAllowProduction(): void
     {
         Journeys::productionWithoutATerminalNeedsAllowProduction($this->tool);
