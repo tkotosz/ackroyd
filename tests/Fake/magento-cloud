@@ -7,7 +7,8 @@
 // --property rabbitmq.0.<key>` a RabbitMQ's host and login (none for the project "norabbit", a
 // wrong password for "badlogin"), `ssh -- <command>` the Fastly credentials it reads (none on
 // "integration", from the tokens file on "tokensfile" (its lines ending in CRLF), the variables
-// before the file on "both", a service without a token on "half", a wrong token for the project
+// before the file on "both", a service without a token on "half", Fastly services for the ACL
+// tests on "inactive", "noacls", "oneacl", "aclsfail" and "entriesfail", a wrong token for the project
 // "badtoken"), and the project "missing" is not found, as the real one says it. `ssh --all
 // --pipe` gives three nodes, two on "pair", one on "integration"; with FAKE_NODES set, any other
 // `ssh -- <command>` runs locally in that node's folder of FAKE_NODES
@@ -95,6 +96,11 @@ if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
         'tokensfile' => "VAR_SERVICE_ID=\nVAR_TOKEN=\nFILE_SERVICE_ID=svc123\r\nFILE_TOKEN=$token\r\n",
         'both' => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=$token\nFILE_SERVICE_ID=old\nFILE_TOKEN=old-token\n",
         'half' => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=\n",
+        'inactive' => "VAR_SERVICE_ID=svc000\nVAR_TOKEN=$token\n",
+        'noacls' => "VAR_SERVICE_ID=svc456\nVAR_TOKEN=$token\n",
+        'oneacl' => "VAR_SERVICE_ID=svc321\nVAR_TOKEN=$token\n",
+        'aclsfail' => "VAR_SERVICE_ID=svc789\nVAR_TOKEN=$token\n",
+        'entriesfail' => "VAR_SERVICE_ID=svc790\nVAR_TOKEN=$token\n",
         default => "VAR_SERVICE_ID=svc123\nVAR_TOKEN=$token\n",
     };
     exit(0);
