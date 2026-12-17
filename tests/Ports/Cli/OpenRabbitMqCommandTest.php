@@ -181,9 +181,8 @@ final class OpenRabbitMqCommandTest extends TestCase
     {
         self::assertEquals(
             Outcome::failure(
-                'magento-cloud environment:info type failed (exit code 1).',
-                "[ProjectNotFoundException]\nSpecified project not found: missing",
-                'Is magento-cloud logged in (magento-cloud auth:info), and are the project and environment right?',
+                "Specified project not found: missing\nYour projects are:\nabcdefghijk12 - Made Up Shop",
+                'Name one of them with -p <project id>.',
             )->exitingWith(ExitCode::CLOUD_FAILED),
             $this->open(new OpenRabbitMqInput('missing', 'staging')),
         );

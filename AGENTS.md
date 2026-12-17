@@ -11,7 +11,8 @@ on it.
 - `config/services.php`: what autowiring can't do: the commands (`Cli`), the policy (`Guard`), the
   programs and folder it uses, all from environment variables.
 - `src/Cli.php`: every command, listed by hand.
-- `src/Core/`: what the commands share, knowing no command (phpat checks it): `MagentoCloud`,
+- `src/Core/`: what the commands share, knowing no command (phpat checks it): `MagentoCloud` (its
+  errors read by `CloudErrorOutput`: why, and its message without its own advice),
   `Tunnels`, `Home`, `Policy` (the guard: kinds and `ACKROYD_ALLOW`), `Kind`, `ExitCode`, `Since`
   (`--since` / `--until` times), `Sql/` (the statement rules of `cloud:db:query`), `AdobeIo/`
   (`aio`'s login and selection, read only; the Developer Console's and API Mesh's APIs, I/O
