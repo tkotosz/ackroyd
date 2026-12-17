@@ -195,24 +195,16 @@ final readonly class MagentoCloud
             return new ToolMissing('magento-cloud', $this->binary, self::SETTING);
         }
         if ($code !== 0) {
+            $errors = $process->getErrorOutput();
+
             return new CloudCallFailed(
                 implode(' ', array_slice($arguments, 0, 2)),
                 $code,
-                self::lastLines($process->getErrorOutput()),
+                CloudErrorOutput::message($errors),
+                CloudErrorOutput::problem($errors),
             );
         }
 
         return $process->getOutput();
-    }
-
-    #[NoThrow]
-    private static function lastLines(string $text): string
-    {
-        $lines = array_values(array_filter(
-            array_map(trim(...), explode("\n", $text)),
-            static fn (string $line): bool => $line !== '',
-        ));
-
-        return implode("\n", array_slice($lines, -5));
     }
 }

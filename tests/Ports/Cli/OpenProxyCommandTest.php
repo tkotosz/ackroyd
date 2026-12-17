@@ -12,6 +12,7 @@ use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\Tunnels;
 use Ackroyd\Tests\FakeServer;
 use Ackroyd\Tests\Folders;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Turnout\Console\Outcome;
 use Turnout\Console\Table;
@@ -132,11 +133,70 @@ final class OpenProxyCommandTest extends TestCase
 
         self::assertEquals(
             Outcome::failure(
-                'magento-cloud environment:info type failed (exit code 1).',
-                "[ProjectNotFoundException]\nSpecified project not found: missing",
-                'Is magento-cloud logged in (magento-cloud auth:info), and are the project and environment right?',
+                "Specified project not found: missing\nYour projects are:\nabcdefghijk12 - Made Up Shop",
+                'Name one of them with -p <project id>.',
             )->exitingWith(ExitCode::CLOUD_FAILED),
             $outcome,
+        );
+    }
+
+    /** @return iterable<string, array{OpenProxyInput, string|null, list<string>}> */
+    public static function cloudProblems(): iterable
+    {
+        yield 'not logged in' => [new OpenProxyInput('loggedout', 'main'), null, [
+            'magento-cloud is not logged in, or its login expired.',
+            'Log in with magento-cloud login (Ackroyd uses its login and never logs in itself).',
+        ]];
+        yield 'no project, and the folder names none (never its advice to link the folder)' => [
+            new OpenProxyInput(),
+            'none',
+            [
+                'No project was named, and magento-cloud can\'t tell one from this folder.',
+                'Name it with -p <project id> (or set MAGENTO_CLOUD_PROJECT); magento-cloud project:list lists them.',
+            ],
+        ];
+        yield 'no environment, and the folder names none' => [new OpenProxyInput('abc'), 'none', [
+            'No environment was named, and magento-cloud can\'t tell one from this folder.',
+            'Name it with -e <environment>; magento-cloud environment:list -p <project id> lists them.',
+        ]];
+        yield 'no such environment' => [new OpenProxyInput('abc', 'gone'), null, [
+            'Specified environment not found: gone',
+            'Name one of the project\'s with -e; magento-cloud environment:list -p <project id> lists them.',
+        ]];
+    }
+
+    /** @param list<string> $lines */
+    #[DataProvider('cloudProblems')]
+    public function testWhyMagentoCloudFailedIsSaidInAckroydsWords(
+        OpenProxyInput $input,
+        ?string $folder,
+        array $lines,
+    ): void {
+        $_ENV['FAKE_CLOUD_FOLDER'] = $folder ?? '';
+
+        $outcome = Run::command(OpenProxyCommand::class, $input, $this->home);
+        unset($_ENV['FAKE_CLOUD_FOLDER']);
+
+        self::assertEquals(Outcome::failure(...$lines)->exitingWith(ExitCode::CLOUD_FAILED), $outcome);
+        self::assertStringNotContainsString('set-remote', print_r($outcome, true));
+    }
+
+    public function testAnyOtherFailureIsWhatMagentoCloudSaidWithoutItsAdvice(): void
+    {
+        $hint = 'Is magento-cloud logged in (magento-cloud auth:info), and are the project and environment right?';
+
+        self::assertEquals(
+            Outcome::failure(
+                'magento-cloud environment:info type failed (exit code 1), saying:',
+                'Something made up went wrong.',
+                $hint,
+            )->exitingWith(ExitCode::CLOUD_FAILED),
+            Run::command(OpenProxyCommand::class, new OpenProxyInput('broken', 'main'), $this->home),
+        );
+        self::assertEquals(
+            Outcome::failure('magento-cloud environment:info type failed (exit code 1).', $hint)
+                ->exitingWith(ExitCode::CLOUD_FAILED),
+            Run::command(OpenProxyCommand::class, new OpenProxyInput('silent', 'main'), $this->home),
         );
     }
 

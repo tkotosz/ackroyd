@@ -9,9 +9,12 @@
 // "integration", from the tokens file on "tokensfile" (its lines ending in CRLF), the variables
 // before the file on "both", a service without a token on "half", Fastly services for the ACL
 // tests on "inactive", "noacls", "oneacl", "aclsfail" and "entriesfail", a wrong token for the project
-// "badtoken"), and the project "missing" is not found, as the real one says it. `cloud:db:query`'s
-// script is answered by environment (rows from the replica, from `database` when only it is asked
-// for; "echo" gives back the statement sent;
+// "badtoken"). Failing as the real one says it, its advice included: the project "missing" is not
+// found, nor the environment "gone"; the project "loggedout" needs a login, "broken" fails for a
+// reason Ackroyd doesn't know, "silent" says nothing; and with
+// FAKE_CLOUD_FOLDER=none the folder names no project or environment, so they must be given.
+// `cloud:db:query`'s script is answered by environment (rows from the replica, from `database`
+// when only it is asked for; "echo" gives back the statement sent;
 // "integration" rows from `database`, "empty" none, "nodb" no database, "readonly", "slow" and
 // "syntax" MariaDB's errors, "garbled" no JSON, "nophp" no php). `ssh --all
 // --pipe` gives three nodes, two on "pair", one on "integration"; with FAKE_NODES set, any other
@@ -31,13 +34,55 @@ $option = static function (string $name) use ($args): ?string {
 if (($args[0] ?? '') === 'ssh-cert:load') {
     exit(0);
 }
+// what the real one says when it can't go on, its own advice included (Ackroyd leaves that out)
+$usage = "Usage: magento-cloud {$args[0]} [-p|--project PROJECT] [-e|--environment ENVIRONMENT] [--] [<cmd>]...\n\n"
+    . "For more information, type: magento-cloud help {$args[0]}\n\n";
+$box = static fn (string $exception, string ...$lines): string => "\n  [$exception]\n  " . implode("\n  ", $lines) . "\n\n";
+if ($option('-p') === 'loggedout') {
+    fwrite(STDERR, $box('LoginRequiredException', 'Authentication is required.', 'Please log in by running:', '    magento-cloud login'));
+    exit(3);
+}
+if ($option('-p') === null && getenv('FAKE_CLOUD_FOLDER') === 'none') {
+    fwrite(STDERR, $box(
+        'RootNotFoundException',
+        'Could not determine the current project.',
+        'Specify it using --project, or go to a project directory.',
+        'To set the project for this Git repository, run:',
+        '  magento-cloud set-remote [id]',
+    ));
+    exit(2);
+}
+if ($option('-p') === 'missing') {
+    fwrite(STDERR, $box(
+        'InvalidArgumentException',
+        'Specified project not found: missing',
+        'Your projects are:',
+        '    abcdefghijk12 - Made Up Shop',
+    ) . $usage);
+    exit(1);
+}
+if ($option('-e') === null && getenv('FAKE_CLOUD_FOLDER') === 'none') {
+    fwrite(STDERR, $box(
+        'InvalidArgumentException',
+        'No environment specified.',
+        'Specify one using --environment (-e), or go to a project directory.',
+    ) . $usage);
+    exit(1);
+}
+if ($option('-p') === 'broken') {
+    fwrite(STDERR, $box('RuntimeException', 'Something made up went wrong.', 'To retry, run:', '  magento-cloud retry') . $usage);
+    exit(1);
+}
+if ($option('-p') === 'silent') {
+    exit(1);
+}
+if ($option('-e') === 'gone') {
+    fwrite(STDERR, $box('InvalidArgumentException', 'Specified environment not found: gone') . $usage);
+    exit(1);
+}
 if (($args[0] ?? '') === 'environment:info' && in_array('type', $args, true)) {
     if (in_array('-I', $args, true)) {
         fwrite(STDERR, "\n  [Symfony\\Component\\Console\\Exception\\RuntimeException]\n  The \"-I\" option does not exist.\n\n");
-        exit(1);
-    }
-    if ($option('-p') === 'missing') {
-        fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
         exit(1);
     }
     $environment = $option('-e') ?? 'main';
@@ -54,10 +99,6 @@ if (($args[0] ?? '') === 'environment:relationships') {
         fwrite(STDERR, "\n  [Symfony\\Component\\Console\\Exception\\RuntimeException]\n  The \"-I\" option does not exist.\n\n");
         exit(1);
     }
-    if ($option('-p') === 'missing') {
-        fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
-        exit(1);
-    }
     $rabbitMq = [
         'rabbitmq.0.host' => 'localhost',
         'rabbitmq.0.username' => 'mymagento',
@@ -71,10 +112,6 @@ if (($args[0] ?? '') === 'environment:relationships') {
     exit(0);
 }
 if (($args[0] ?? '') === 'ssh' && in_array('--', $args, true)) {
-    if ($option('-p') === 'missing') {
-        fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
-        exit(1);
-    }
     $command = (string) end($args);
     if (str_contains($command, '| php -d display_errors=stderr --')) {
         // cloud:db:query's script: a made-up answer by environment; "echo" gives back the statement it was sent
@@ -144,10 +181,6 @@ if (($args[0] ?? '') === 'ssh' && in_array('--all', $args, true) && in_array('--
     exit(0);
 }
 if (($args[0] ?? '') === 'ssh' && in_array('--pipe', $args, true)) {
-    if ($option('-p') === 'missing') {
-        fwrite(STDERR, "\n  [ProjectNotFoundException]\n  Specified project not found: missing\n\n");
-        exit(1);
-    }
     $environment = $option('-e') ?? 'main';
     $instance = $option('-I');
     echo ($instance === null ? '' : "$instance.") . "abcdefghijk12-$environment-xyz1234--mymagento@ssh.example.magento.cloud\n";

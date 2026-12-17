@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Ackroyd\Tests\Unit\Core;
 
 use Ackroyd\Core\Error\CloudCallFailed;
+use Ackroyd\Core\Error\CloudProblem;
 use Ackroyd\Core\Error\ToolMissing;
 use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\RemoteStream;
 use Ackroyd\Core\Target;
 use Ackroyd\Tests\Folders;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
@@ -38,9 +40,59 @@ final class MagentoCloudTest extends TestCase
         $failed = new MagentoCloud(Folders::fake('magento-cloud'))->sshAddress(new Target('missing', 'main'));
 
         self::assertEquals(
-            new CloudCallFailed('ssh --pipe', 1, "[ProjectNotFoundException]\nSpecified project not found: missing"),
+            new CloudCallFailed(
+                'ssh --pipe',
+                1,
+                "Specified project not found: missing\nYour projects are:\nabcdefghijk12 - Made Up Shop",
+                CloudProblem::ProjectNotFound,
+            ),
             $failed,
         );
+    }
+
+    /** @return iterable<string, array{Target, string|null, CloudProblem, string}> */
+    public static function failures(): iterable
+    {
+        yield 'not logged in' => [
+            new Target('loggedout', 'main'),
+            null,
+            CloudProblem::NotLoggedIn,
+            'Authentication is required.',
+        ];
+        yield 'no project, and the folder names none' => [
+            new Target(),
+            'none',
+            CloudProblem::NoProject,
+            "Could not determine the current project.\nSpecify it using --project, or go to a project directory.",
+        ];
+        yield 'no environment, and the folder names none' => [
+            new Target('abc'),
+            'none',
+            CloudProblem::NoEnvironment,
+            "No environment specified.\nSpecify one using --environment (-e), or go to a project directory.",
+        ];
+        yield 'no such environment' => [
+            new Target('abc', 'gone'),
+            null,
+            CloudProblem::EnvironmentNotFound,
+            'Specified environment not found: gone',
+        ];
+    }
+
+    /** Why it failed, and its message without its usage and the commands it advises (`set-remote`). */
+    #[DataProvider('failures')]
+    public function testAFailureIsReadForWhyAndWhatItSaid(
+        Target $target,
+        ?string $folder,
+        CloudProblem $problem,
+        string $said,
+    ): void {
+        $_ENV['FAKE_CLOUD_FOLDER'] = $folder ?? '';
+        $failed = new MagentoCloud(Folders::fake('magento-cloud'))->sshAddress($target);
+        unset($_ENV['FAKE_CLOUD_FOLDER']);
+
+        self::assertInstanceOf(CloudCallFailed::class, $failed);
+        self::assertSame([$problem, $said], [$failed->problem, $failed->said]);
     }
 
     public function testTheCertificateIsLoaded(): void
@@ -107,7 +159,8 @@ final class MagentoCloudTest extends TestCase
             new CloudCallFailed(
                 'environment:relationships --property',
                 1,
-                "[ProjectNotFoundException]\nSpecified project not found: missing",
+                "Specified project not found: missing\nYour projects are:\nabcdefghijk12 - Made Up Shop",
+                CloudProblem::ProjectNotFound,
             ),
             $magentoCloud->relationship(new Target('missing', 'main'), 'rabbitmq.0.host'),
         );
