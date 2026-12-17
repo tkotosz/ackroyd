@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Ackroyd\Tests\Ports\Cli;
 
+use Ackroyd\Core\AdobeIo\AdobeApi;
+use Ackroyd\Core\AdobeIo\Aio;
+use Ackroyd\Core\AdobeIo\ConsoleApi;
+use Ackroyd\Core\AdobeIo\MeshApi;
 use Ackroyd\Core\EgressIp;
 use Ackroyd\Core\Fastly\FastlyApi;
 use Ackroyd\Core\Home;
@@ -51,6 +55,10 @@ final class Run
             EgressIp::class => new EgressIp('http://ip.example/', 2),
             // nothing listens there: a test reaches Fastly only through the fake one it names
             FastlyApi::class => new FastlyApi('http://127.0.0.1:9', 2),
+            // the fake aio; Adobe's APIs, like Fastly's, only through the fake ones a test names
+            Aio::class => new Aio(Folders::fake('aio')),
+            ConsoleApi::class => new ConsoleApi(new AdobeApi(2), 'http://127.0.0.1:9/console'),
+            MeshApi::class => new MeshApi(new AdobeApi(2), 'http://127.0.0.1:9/api-admin'),
         ];
     }
 }

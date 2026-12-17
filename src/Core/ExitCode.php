@@ -19,7 +19,7 @@ final class ExitCode
     /** the command, or one of its steps, is not ported yet (PORTING.md) */
     public const int NOT_PORTED = 4;
 
-    /** a program Ackroyd runs (`magento-cloud`, `ssh`) is not installed or not on the PATH */
+    /** a program Ackroyd runs (`magento-cloud`, `ssh`, `aio`) is not installed or not on the PATH */
     public const int TOOL_MISSING = 5;
 
     /** `magento-cloud` failed: not logged in, no such project or environment, … */
@@ -28,7 +28,10 @@ final class ExitCode
     /** a tunnel could not be opened or closed, or what it leads to did not answer */
     public const int TUNNEL_FAILED = 7;
 
-    /** what was named (a tunnel) or needed (an environment's RabbitMQ) does not exist */
+    /**
+     * what was named (a tunnel, an organization, project or workspace) or needed (an environment's
+     * RabbitMQ, a workspace's mesh) does not exist
+     */
     public const int NOT_FOUND = 8;
 
     /** the database statement breaks a rule of `cloud:db:query` */
@@ -39,6 +42,9 @@ final class ExitCode
 
     /** Fastly's API failed: the token rejected, no such version, no answer */
     public const int FASTLY_FAILED = 11;
+
+    /** `aio` or Adobe's APIs failed: not logged in, the login refused, no answer */
+    public const int ADOBE_FAILED = 12;
 
     private function __construct()
     {

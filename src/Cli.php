@@ -21,6 +21,8 @@ use Ackroyd\Cloud\RabbitMq\OpenRabbitMqCommand;
 use Ackroyd\Cloud\Tunnel\CloseTunnelCommand;
 use Ackroyd\Cloud\Tunnel\ListTunnelsCommand;
 use Ackroyd\Mesh\Logs\ShowMeshLogsCommand;
+use Ackroyd\Mesh\Recent\ShowRecentCommand;
+use Ackroyd\Mesh\Request\ShowRequestCommand;
 use Ackroyd\SelfUpdate\SelfUpdateCommand;
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Console\Commands;
@@ -48,6 +50,8 @@ final readonly class Cli implements Commands
             ListLogsCommand::class,
             ShowReportCommand::class,
             ShowMeshLogsCommand::class,
+            ShowRequestCommand::class,
+            ShowRecentCommand::class,
             ShowActivationsCommand::class,
             SelfUpdateCommand::class,
         ];

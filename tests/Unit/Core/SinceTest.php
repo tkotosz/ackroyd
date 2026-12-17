@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ackroyd\Tests\Unit\Cloud\Logs;
+namespace Ackroyd\Tests\Unit\Core;
 
-use Ackroyd\Cloud\Logs\Since;
+use Ackroyd\Core\Since;
 use DateTimeImmutable;
 use DateTimeZone;
 use PHPUnit\Framework\Attributes\DataProvider;
