@@ -8,6 +8,7 @@ use Ackroyd\Core\AdobeIo\Aio;
 use Ackroyd\Core\AdobeIo\ConsoleApi;
 use Ackroyd\Core\AdobeIo\MeshAccess;
 use Ackroyd\Core\AdobeIo\MeshApi;
+use Ackroyd\Core\AdobeIo\RuntimeApi;
 use Ackroyd\Core\AdobeIo\Targets;
 use Ackroyd\Core\Browser;
 use Ackroyd\Core\EgressIp;
@@ -84,6 +85,11 @@ return [
         $c->get(Targets::class),
         $c->get(MeshApi::class),
         $c->get(Environment::class)->variable(MeshAccess::PROJECT_SETTING),
+    ),
+    // I/O Runtime's API, read with a workspace's Runtime login (the tests serve their own)
+    RuntimeApi::class => static fn (Container $c): RuntimeApi => new RuntimeApi(
+        $c->get(AdobeApi::class),
+        $c->get(Environment::class)->variable('ACKROYD_RUNTIME_API', RuntimeApi::URL) ?? RuntimeApi::URL,
     ),
 
     // the phar running, which self-update replaces (none from a checkout), and where it reads the

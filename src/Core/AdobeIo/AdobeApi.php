@@ -7,6 +7,7 @@ namespace Ackroyd\Core\AdobeIo;
 use Ackroyd\Core\Error\AdobeCallFailed;
 use Safe\Exceptions\SafeExceptionInterface;
 use Safe\Exceptions\UrlException;
+use SensitiveParameter;
 use Tkotosz\NoThrow\NoThrow;
 
 use function Safe\curl_exec;
@@ -23,7 +24,7 @@ use function Safe\parse_url;
 final readonly class AdobeApi
 {
     #[NoThrow]
-    public function __construct(private int $timeout = 60, private int $downloadTimeout = 600)
+    public function __construct(private int $timeout = 150, private int $downloadTimeout = 600)
     {
     }
 
@@ -33,13 +34,41 @@ final readonly class AdobeApi
      */
     public function get(AdobeLogin $login, string $url, array $headers = []): array|AdobeCallFailed
     {
-        $lines = ["Authorization: Bearer $login->token", 'Accept: application/json'];
+        return $this->json("Bearer $login->token", $url, $headers, AdobeCallFailed::LOGIN);
+    }
+
+    /**
+     * The same, with a workspace's Runtime login (`user:key`, sent as Basic authorization).
+     *
+     * @return array<mixed>|AdobeCallFailed the decoded answer
+     */
+    public function getWithRuntimeLogin(
+        #[SensitiveParameter]
+        string $runtimeLogin,
+        string $url,
+    ): array|AdobeCallFailed {
+        return $this->json('Basic ' . base64_encode($runtimeLogin), $url, [], AdobeCallFailed::RUNTIME);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param AdobeCallFailed::LOGIN|AdobeCallFailed::RUNTIME $sentWith
+     * @return array<mixed>|AdobeCallFailed
+     */
+    private function json(
+        #[SensitiveParameter]
+        string $authorization,
+        string $url,
+        array $headers,
+        string $sentWith,
+    ): array|AdobeCallFailed {
+        $lines = ["Authorization: $authorization", 'Accept: application/json'];
         foreach ($headers as $name => $value) {
             $lines[] = "$name: $value";
         }
         $answer = $this->call($url, $lines, $this->timeout);
         if ($answer instanceof AdobeCallFailed) {
-            return $answer;
+            return new AdobeCallFailed($answer->call, $answer->status, $answer->said, $sentWith);
         }
         [$status, $body] = $answer;
         try {
@@ -51,7 +80,7 @@ final readonly class AdobeApi
             return $decoded;
         }
 
-        return new AdobeCallFailed(self::named($url), $status, self::said($decoded, $body));
+        return new AdobeCallFailed(self::named($url), $status, self::said($decoded, $body), $sentWith);
     }
 
     /** What a presigned URL holds, downloaded into memory (never to a file); no token is sent. */
@@ -59,13 +88,13 @@ final readonly class AdobeApi
     {
         $answer = $this->call($url, [], $this->downloadTimeout);
         if ($answer instanceof AdobeCallFailed) {
-            return new AdobeCallFailed($answer->call, $answer->status, $answer->said, false);
+            return new AdobeCallFailed($answer->call, $answer->status, $answer->said, AdobeCallFailed::PRESIGNED);
         }
         [$status, $body] = $answer;
 
         return $status === 200
             ? $body
-            : new AdobeCallFailed(self::named($url), $status, substr(trim($body), 0, 200), false);
+            : new AdobeCallFailed(self::named($url), $status, substr(trim($body), 0, 200), AdobeCallFailed::PRESIGNED);
     }
 
     /**

@@ -22,9 +22,17 @@ final readonly class ReportAdobeCallFailed
         if ($failed->said !== '') {
             $lines[] = $failed->said;
         }
-        if (!$failed->withLogin) {
+        if ($failed->sentWith === AdobeCallFailed::PRESIGNED) {
             if ($failed->status === 403) {
                 $lines[] = 'A log file\'s download link expires within minutes: run the command again.';
+            }
+
+            return Outcome::failure(...$lines)->exitingWith(ExitCode::ADOBE_FAILED);
+        }
+        if ($failed->sentWith === AdobeCallFailed::RUNTIME) {
+            if ($failed->status === 401) {
+                $lines[] = 'The workspace\'s Runtime login was refused. It is read from the Developer Console on '
+                    . 'every run: if it was just changed, run the command again.';
             }
 
             return Outcome::failure(...$lines)->exitingWith(ExitCode::ADOBE_FAILED);

@@ -27,7 +27,7 @@ use Ackroyd\SelfUpdate\SelfUpdateCommand;
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Console\Commands;
 
-/** Every command, listed by hand: COMMANDS.md says which are ported. */
+/** Every command, listed by hand: COMMANDS.md says what each was checked against. */
 final readonly class Cli implements Commands
 {
     #[NoThrow]
