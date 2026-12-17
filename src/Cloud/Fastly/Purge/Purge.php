@@ -17,7 +17,8 @@ use function Safe\parse_url;
  * The purge, through Fastly's API: a URL (`POST /purge/<host and path>`, after making sure its
  * host is one of the active version's domains, so it is this service's cache), a surrogate key
  * (`POST /service/<id>/purge/<key>`) or everything (`POST /service/<id>/purge_all`). A hard
- * purge: what is purged is gone, not kept as stale.
+ * purge: what is purged is gone; with `--soft` (`Fastly-Soft-Purge: 1`, not for everything) it is
+ * marked stale instead, as the Magento admin's soft purge does.
  */
 final readonly class Purge
 {
@@ -30,9 +31,11 @@ final readonly class Purge
     {
         $asked = $service->asked;
         $credentials = $service->credentials;
+        $soft = $asked->input->soft;
+        $headers = $soft ? ['Fastly-Soft-Purge: 1'] : [];
         $purged = match ($asked->kind) {
-            PurgeAsked::URL => $this->purgeUrl($credentials, $asked->value),
-            PurgeAsked::KEY => $this->api->post($credentials, '/purge/' . rawurlencode($asked->value)),
+            PurgeAsked::URL => $this->purgeUrl($credentials, $asked->value, $headers),
+            PurgeAsked::KEY => $this->api->post($credentials, '/purge/' . rawurlencode($asked->value), [], $headers),
             default => $this->api->post($credentials, '/purge_all'),
         };
         if ($purged instanceof FastlyFailed && $purged->status === 403 && $asked->kind === PurgeAsked::URL) {
@@ -42,6 +45,14 @@ final readonly class Purge
             return $purged;
         }
         $id = is_string($purged['id'] ?? null) ? " (purge id {$purged['id']})" : '';
+
+        if ($soft) {
+            return Outcome::success(
+                "Soft-purged {$asked->what()} from Fastly service $credentials->serviceId$id: marked stale.",
+                'Served stale while the next request revalidates it (within its stale-while-revalidate time), '
+                . 'then fresh from the origin.',
+            );
+        }
 
         return Outcome::success(
             "Purged {$asked->what()} from Fastly service $credentials->serviceId$id.",
@@ -53,9 +64,15 @@ final readonly class Purge
         );
     }
 
-    /** @return array<mixed>|FastlyFailed|NotOnService */
-    private function purgeUrl(FastlyCredentials $credentials, string $url): array|FastlyFailed|NotOnService
-    {
+    /**
+     * @param list<string> $headers
+     * @return array<mixed>|FastlyFailed|NotOnService
+     */
+    private function purgeUrl(
+        FastlyCredentials $credentials,
+        string $url,
+        array $headers,
+    ): array|FastlyFailed|NotOnService {
         $domains = $this->domains($credentials);
         if ($domains instanceof FastlyFailed) {
             return $domains;
@@ -67,7 +84,7 @@ final readonly class Purge
         }
         foreach ($domains as $domain) {
             if ($domain === $host || (str_starts_with($domain, '*.') && str_ends_with($host, substr($domain, 1)))) {
-                return $this->api->purgeUrl($credentials, $url);
+                return $this->api->purgeUrl($credentials, $url, $headers);
             }
         }
 

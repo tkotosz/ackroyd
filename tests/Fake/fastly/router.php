@@ -14,7 +14,7 @@
 // www.example.com and *.shop.example.com. Writes: a URL purged (on one of those domains; its
 // VCL refuses /refused with an HTML page), a
 // surrogate key and everything purged, an entry added (given back as sent; a comment "refused"
-// is refused, "empty" answered without the entry) and one removed (when the ACL has it); each written, as "METHOD path body", to the
+// is refused, "empty" answered without the entry) and one removed (when the ACL has it); each written, as "METHOD path body" ("[soft]" after a soft purge), to the
 // file FAKE_FASTLY_LOG names. Any other write is refused with 405. Any other token is refused and
 // any other path not found, as Fastly answers them.
 
@@ -101,7 +101,7 @@ $entries = [
 if ($method !== 'GET') {
     $body = (string) file_get_contents('php://input');
     if (getenv('FAKE_FASTLY_LOG')) {
-        file_put_contents((string) getenv('FAKE_FASTLY_LOG'), trim("$method {$_SERVER['REQUEST_URI']} $body") . "\n", FILE_APPEND);
+        file_put_contents((string) getenv('FAKE_FASTLY_LOG'), trim("$method {$_SERVER['REQUEST_URI']} $body") . (($_SERVER['HTTP_FASTLY_SOFT_PURGE'] ?? '') === '1' ? ' [soft]' : '') . "\n", FILE_APPEND);
     }
     parse_str($body, $form);
     $ok = static function (array $answer): bool {

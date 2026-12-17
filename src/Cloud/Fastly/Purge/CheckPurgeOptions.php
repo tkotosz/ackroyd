@@ -25,6 +25,9 @@ final readonly class CheckPurgeOptions
         if ($given !== 1) {
             return new BadPurgeOptions(['purge' => self::ONE . ($given === 0 ? '' : ', not more')]);
         }
+        if ($input->soft && $input->all) {
+            return new BadPurgeOptions(['soft' => 'not with --all: Fastly purges everything only hard']);
+        }
         $target = new Target($input->project, $input->environment);
         if ($key === '.' || $key === '..') {
             return new BadPurgeOptions(['key' => 'a surrogate key other than . or ..']);

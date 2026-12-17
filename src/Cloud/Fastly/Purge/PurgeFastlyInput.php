@@ -9,7 +9,7 @@ use Tkotosz\NoThrow\NoThrow;
 
 /**
  * `cloud:fastly:purge (--url <url> | --key <key> | --all) [-p <project>] [-e <environment>]
- * [--allow-production]`
+ * [--soft] [--allow-production]`
  */
 final readonly class PurgeFastlyInput
 {
@@ -25,6 +25,8 @@ final readonly class PurgeFastlyInput
         public ?string $key = null,
         #[Option('Everything: every request goes to the origin until the cache fills again')]
         public bool $all = false,
+        #[Option('Mark it stale instead of removing it, as the Magento admin purges (not with --all)')]
+        public bool $soft = false,
         #[Option('Go on on a production environment without asking (for scripts and agents)')]
         public bool $allowProduction = false,
     ) {

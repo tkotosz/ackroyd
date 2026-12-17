@@ -41,11 +41,16 @@ final readonly class FastlyApi
     /**
      * @param string $path under the service: `/purge_all`, `/acl/<id>/entry`
      * @param array<string, string|int> $form the fields sent (form-encoded, as Fastly takes them)
+     * @param list<string> $headers more headers (`Fastly-Soft-Purge: 1`)
      * @return array<mixed>|FastlyFailed the decoded answer
      */
-    public function post(FastlyCredentials $credentials, string $path, array $form = []): array|FastlyFailed
-    {
-        return $this->call('POST', $credentials, "/service/{$credentials->serviceId}$path", $form);
+    public function post(
+        FastlyCredentials $credentials,
+        string $path,
+        array $form = [],
+        array $headers = [],
+    ): array|FastlyFailed {
+        return $this->call('POST', $credentials, "/service/{$credentials->serviceId}$path", $form, $headers);
     }
 
     /**
@@ -61,16 +66,20 @@ final readonly class FastlyApi
      * One URL purged (`POST /purge/<host and path>`, the URL without its scheme): Fastly finds the
      * service by the URL's host, so the caller makes sure the host is this service's.
      *
+     * @param list<string> $headers more headers (`Fastly-Soft-Purge: 1`)
      * @return array<mixed>|FastlyFailed the decoded answer
      */
-    public function purgeUrl(FastlyCredentials $credentials, string $url): array|FastlyFailed
+    public function purgeUrl(FastlyCredentials $credentials, string $url, array $headers = []): array|FastlyFailed
     {
-        return $this->call('POST', $credentials, '/purge/' . preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', $url));
+        $path = '/purge/' . preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', $url);
+
+        return $this->call('POST', $credentials, $path, [], $headers);
     }
 
     /**
      * @param 'GET'|'POST'|'DELETE' $method
      * @param array<string, string|int>|null $form the fields of a POST
+     * @param list<string> $headers more headers
      * @return array<mixed>|FastlyFailed
      */
     private function call(
@@ -78,6 +87,7 @@ final readonly class FastlyApi
         FastlyCredentials $credentials,
         string $path,
         ?array $form = null,
+        array $headers = [],
     ): array|FastlyFailed {
         $call = "$method $path";
         try {
@@ -85,7 +95,7 @@ final readonly class FastlyApi
             curl_setopt_array($curl, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CUSTOMREQUEST => $method,
-                CURLOPT_HTTPHEADER => ["Fastly-Key: $credentials->token", 'Accept: application/json'],
+                CURLOPT_HTTPHEADER => ["Fastly-Key: $credentials->token", 'Accept: application/json', ...$headers],
                 CURLOPT_CONNECTTIMEOUT => 10,
                 CURLOPT_TIMEOUT => $this->timeout,
             ]);
