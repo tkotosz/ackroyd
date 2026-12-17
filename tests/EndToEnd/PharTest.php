@@ -118,9 +118,63 @@ final class PharTest extends TestCase
     public function testItReplacesItselfWithARelease(): void
     {
         $version = preg_replace('/^Ackroyd /', '', trim($this->tool->run(['--version', '--no-ansi'])->output));
+        $this->withRelease(self::$built, $version, function (array $environment) use ($version): void {
+            $inode = fileinode($this->installed);
+
+            $refused = $this->tool->run(['self-update', '--no-ansi'], $environment);
+            self::assertSame(ExitCode::UPDATE_FAILED, $refused->code, $refused->errors);
+            self::assertStringContainsString("This is a development build ($version)", $refused->errors);
+
+            $ran = $this->tool->run(['self-update', '--force', '--no-ansi'], $environment);
+            self::assertSame(0, $ran->code, $ran->errors);
+            self::assertStringContainsString(
+                "Updated Ackroyd from $version to $version ($this->installed).",
+                $ran->output,
+            );
+            clearstatcache();
+            self::assertNotSame($inode, fileinode($this->installed), 'renamed over, not written into');
+            self::assertSame(0o755, fileperms($this->installed) & 0o777);
+            self::assertFileEquals(self::$built, $this->installed);
+            self::assertSame(['ackroyd.phar'], Folders::names(dirname($this->installed)));
+            self::assertSame(0, $this->tool->run(['--version'])->code);
+        });
+    }
+
+    /**
+     * A release built differently from the phar running (here a tiny phar saying 9.9.9): the run
+     * that replaced itself must not load anything from the new file, or it dies half-way.
+     */
+    public function testItEndsCleanlyAfterReplacingItselfWithAnotherBuild(): void
+    {
+        $other = Folders::make('other') . '/ackroyd.phar';
+        $make = new Process([PHP_BINARY, '-d', 'phar.readonly=0', '-r', '$phar = new Phar($argv[1]);'
+            . ' $phar->addFromString("other.txt", "another build");'
+            . ' $phar->setStub("<?php echo \"Ackroyd 9.9.9\\n\"; __HALT_COMPILER();");', $other]);
+        $make->mustRun();
+        try {
+            $this->withRelease($other, '9.9.9', function (array $environment) use ($other): void {
+                $ran = $this->tool->run(['self-update', '--force', '--no-ansi'], $environment);
+                self::assertSame(0, $ran->code, $ran->errors . $ran->output);
+                self::assertSame('', $ran->errors);
+                self::assertStringContainsString('to 9.9.9', $ran->output);
+                clearstatcache();
+                self::assertFileEquals($other, $this->installed);
+            });
+        } finally {
+            Folders::remove(dirname($other));
+        }
+    }
+
+    /**
+     * Serves $phar as the latest release $version, with its checksum, while $test runs.
+     *
+     * @param callable(array{ACKROYD_RELEASES_URL: string}): void $test
+     */
+    private function withRelease(string $phar, string $version, callable $test): void
+    {
         $served = Folders::make('release');
         $port = self::freePort();
-        copy(self::$built, "$served/ackroyd.phar");
+        copy($phar, "$served/ackroyd.phar");
         file_put_contents(
             "$served/ackroyd.phar.sha256",
             hash_file('sha256', "$served/ackroyd.phar") . "  ackroyd.phar\n",
@@ -139,25 +193,7 @@ final class PharTest extends TestCase
         $server->start();
         try {
             self::waitFor($port);
-            $environment = ['ACKROYD_RELEASES_URL' => "http://127.0.0.1:$port/latest.json"];
-            $inode = fileinode($this->installed);
-
-            $refused = $this->tool->run(['self-update', '--no-ansi'], $environment);
-            self::assertSame(ExitCode::UPDATE_FAILED, $refused->code, $refused->errors);
-            self::assertStringContainsString("This is a development build ($version)", $refused->errors);
-
-            $ran = $this->tool->run(['self-update', '--force', '--no-ansi'], $environment);
-            self::assertSame(0, $ran->code, $ran->errors);
-            self::assertStringContainsString(
-                "Updated Ackroyd from $version to $version ($this->installed).",
-                $ran->output,
-            );
-            clearstatcache();
-            self::assertNotSame($inode, fileinode($this->installed), 'renamed over, not written into');
-            self::assertSame(0o755, fileperms($this->installed) & 0o777);
-            self::assertFileEquals("$served/ackroyd.phar", $this->installed);
-            self::assertSame(['ackroyd.phar'], Folders::names(dirname($this->installed)));
-            self::assertSame(0, $this->tool->run(['--version'])->code);
+            $test(['ACKROYD_RELEASES_URL' => "http://127.0.0.1:$port/latest.json"]);
         } finally {
             $server->stop(0);
             Folders::remove($served);

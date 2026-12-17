@@ -10,7 +10,7 @@ use function Safe\preg_match;
 
 /**
  * Only a newer release replaces the phar: the same or an older one is "already the latest", and a
- * development build (no version number) is replaced only with `--force`, as is any version with it.
+ * development build (no release's version number) is replaced only with `--force`, as is any version with it.
  */
 final readonly class CheckNewer
 {
@@ -21,7 +21,8 @@ final readonly class CheckNewer
         if ($update->request->force) {
             return $update;
         }
-        if (preg_match('/^\d+\.\d+\.\d+/', $running) !== 1) {
+        // a build from commits after a release says so (1.0.0-3-g1a2b3c4): not a release either
+        if (preg_match('/^\d+\.\d+\.\d+\z/', $running) !== 1) {
             return new DevelopmentBuild($running, $latest);
         }
 

@@ -28,25 +28,17 @@ trademarks of Adobe.
 
 ## Install
 
-Download `ackroyd.phar` and `ackroyd.phar.sha256` from the
-[latest release](https://github.com/tkotosz/ackroyd/releases/latest) into the same directory.
-You can also [build from source](#from-source).
-
-Verify the download before installing it. On Linux, run `sha256sum -c ackroyd.phar.sha256`.
-On macOS, run `shasum -a 256 -c ackroyd.phar.sha256`. Continue only if the check reports
-`ackroyd.phar: OK`.
-
 ```sh
-mkdir -p "$HOME/.local/bin"
+curl -fsSLO https://github.com/tkotosz/ackroyd/releases/latest/download/ackroyd.phar
+curl -fsSLO https://github.com/tkotosz/ackroyd/releases/latest/download/ackroyd.phar.sha256
+shasum -a 256 -c ackroyd.phar.sha256
 chmod +x ackroyd.phar
-mv ackroyd.phar "$HOME/.local/bin/ackroyd"
-export PATH="$HOME/.local/bin:$PATH"
-ackroyd --version
-ackroyd list --raw
+sudo mv ackroyd.phar /usr/local/bin/ackroyd
 ```
 
-Keep `$HOME/.local/bin` on your `PATH` in future shells. To update an installed phar, run
-`ackroyd self-update`. It checks the new phar’s SHA-256 checksum before replacing the running file.
+Continue only if the check says `ackroyd.phar: OK`. To update, run `sudo ackroyd self-update`: it
+checks the new phar's checksum before replacing the old one. You can also
+[build from source](#from-source).
 
 ## Commands
 

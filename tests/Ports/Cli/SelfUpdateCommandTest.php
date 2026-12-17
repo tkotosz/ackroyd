@@ -8,6 +8,8 @@ use Ackroyd\Core\ExitCode;
 use Ackroyd\SelfUpdate\Releases;
 use Ackroyd\SelfUpdate\SelfUpdateCommand;
 use Ackroyd\SelfUpdate\SelfUpdateInput;
+use Ackroyd\SelfUpdate\Swap;
+use Ackroyd\SelfUpdate\SwapNow;
 use Ackroyd\SelfUpdate\ThisPhar;
 use Ackroyd\Tests\Folders;
 use Ackroyd\Tests\Unit\SelfUpdate\ReleaseFiles;
@@ -102,6 +104,7 @@ final class SelfUpdateCommandTest extends TestCase
         return Run::command(SelfUpdateCommand::class, new SelfUpdateInput($force), $this->folder, [
             ThisPhar::class => new ThisPhar($this->installed, $running),
             Releases::class => new Releases("file://$this->folder/release/latest.json"),
+            Swap::class => new SwapNow(),
         ]);
     }
 }
