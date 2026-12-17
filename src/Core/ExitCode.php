@@ -16,8 +16,7 @@ final class ExitCode
      */
     public const int REFUSED = 3;
 
-    /** the command, or one of its steps, is not ported yet (PORTING.md) */
-    public const int NOT_PORTED = 4;
+    // 4 is not used: it was "not ported yet", while commands were skeletons
 
     /** a program Ackroyd runs (`magento-cloud`, `ssh`, `aio`) is not installed or not on the PATH */
     public const int TOOL_MISSING = 5;

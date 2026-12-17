@@ -6,12 +6,11 @@ for them. An outbound proxy through an environment, RabbitMQ's admin page, Fastl
 its credentials, safe read-only database queries, logs from every node at once, and readable API
 Mesh and App Builder logs.
 
-Ackroyd builds on the official `magento-cloud` command line (and, for API Mesh, Adobe's `aio`) and
+Ackroyd builds on the official `magento-cloud` command line (and, for API Mesh and App Builder,
+Adobe's `aio`) and
 borrows its login: it has none of its own, and never writes or prints a credential.
 
-> **Status:** not every command is ported yet. Those marked *not ported* in the table below are
-> named, with their options, and answer "not ported yet" (exit code 4).
-> [COMMANDS.md](COMMANDS.md) tracks each command.
+> [COMMANDS.md](COMMANDS.md) says what each command was checked against by hand.
 
 Ackroyd is an independent project, not made or endorsed by Adobe. Adobe and Adobe Commerce are
 trademarks of Adobe.
@@ -20,8 +19,8 @@ trademarks of Adobe.
 
 - PHP 8.4 or newer, with the curl extension, on the command line.
 - `magento-cloud`, logged in (`magento-cloud auth:info`), and `ssh`.
-- For the `mesh:` commands: Adobe's `aio`, logged in (`aio login`). Its selection (`aio where`) is
-  only read, never changed.
+- For the `mesh:` and `appbuilder:` commands: Adobe's `aio`, logged in (`aio login`). Its
+  selection (`aio where`) is only read, never changed.
 
 ## Install
 
@@ -65,7 +64,7 @@ does, and leave them out to use the project and branch of the folder they run in
 | `mesh:logs` | read | What failed in API Mesh over a time (`--since`, `--until`; the last 30 minutes when not given, any time of the last 30 days): the failed calls to the sources by call and status (time taken, 5xx without an answer from the origin, a RayID and `x-request-id`), the errors (a Fastly error page by its title, node and XID) and operations; `--requests` one row per failed call instead (with `--format csv` for a ticket). The log files are read in memory, never written |
 | `mesh:logs:request` | read | One API Mesh request by its RayID: its calls to the sources (status, time, `x-request-id`) and its errors |
 | `mesh:logs:recent` | read | API Mesh's recent requests: RayID, time, status, level |
-| `appbuilder:logs` | read | App Builder (I/O Runtime) activations (*not ported*) |
+| `appbuilder:logs` | read | App Builder (I/O Runtime) activations, newest first: time, action, status, duration, id and a failed one's error; by action (`--action`: its name, `package/action` or a part), time (`--since`, `--until`), failed ones only (`--errors`), how many (`--limit`, 20 unless given, at most 200); `--logs` their log lines instead, oldest first, each led by the action and activation, `--grep <regex>` only the log entries matching (a stack trace kept whole) |
 | `self-update` | write | Replaces the phar with the latest release |
 
 ```text
@@ -95,6 +94,11 @@ The `mesh:` commands take the workspace with `-w` (`-w production`, `-w stage`),
 holding the mesh with `--project` and the organization with `--org`: each by its name, title or id,
 or a part of a name only one of them holds (`--project 'api mesh'`). When not given: the settings
 `ACKROYD_ADOBE_PROJECT` and `ACKROYD_ADOBE_ORG`, else what `aio` has selected.
+
+`appbuilder:logs` takes the workspace, project and organization the same way, except that each App
+Builder app is a project of its own: without `--project` it is `aio`'s selected one, never
+`ACKROYD_ADOBE_PROJECT`. It reads the workspace's I/O Runtime login from the Developer Console with
+`aio`'s login, in memory only, as `aio app use` would (without writing it to a `.env`).
 
 Every command takes `--format text|csv|json`. With `csv` or `json` the standard output holds only
 the data and every message goes to the error output, so a program reads one and checks the other.
@@ -126,11 +130,11 @@ the data and every message goes to the error output, so a program reads one and 
 | 1 | Failed (the message says why) |
 | 2 | Used wrongly: a missing argument, a value of the wrong type, a `--grep` the nodes can't compile |
 | 3 | Refused: `ACKROYD_ALLOW` leaves the kind out, or a production environment was not confirmed |
-| 4 | Not ported yet |
+| 4 | Not used (it was "not ported yet") |
 | 5 | `magento-cloud`, `ssh` or `aio` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment; every node of a `--follow` ended |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
-| 8 | Not found (a tunnel's id, an environment's RabbitMQ, Fastly or database, a Fastly version, subroutine, ACL or ACL entry, a URL's host among the Fastly service's domains, a log, an error report; an Adobe organization, project or workspace, a workspace's mesh, a mesh request) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ, Fastly or database, a Fastly version, subroutine, ACL or ACL entry, a URL's host among the Fastly service's domains, a log, an error report; an Adobe organization, project or workspace, a workspace's mesh or I/O Runtime namespace, a mesh request, an App Builder action) |
 | 9 | The database statement breaks a rule of `cloud:db:query`, or the read-only transaction refused it |
 | 10 | `self-update` could not update the phar |
 | 11 | Fastly's API failed: the token rejected, no such version, a change refused |
@@ -199,7 +203,8 @@ bin/ackroyd list
 box compile          # builds build/ackroyd.phar (Box 4.7, https://github.com/box-project/box)
 ```
 
-[AGENTS.md](AGENTS.md) covers the checks; [PORTING.md](PORTING.md) how a command is built.
+[AGENTS.md](AGENTS.md) covers the checks; [ADDING-A-COMMAND.md](ADDING-A-COMMAND.md) how a
+command is built.
 Ackroyd is built with [Turnout](https://github.com/tkotosz/turnout): each command is a pipeline of
 small steps, every error answered.
 

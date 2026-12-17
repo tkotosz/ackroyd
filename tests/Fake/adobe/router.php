@@ -10,7 +10,16 @@
 // of them readable by its RayID; its logs of any time (the times checked as the API checks them)
 // are two files of the same made-up requests of 2026-12-16 05:46 UTC (and one a day older, past a
 // file's end), downloaded from here with their own signature and no token (one sent is refused,
-// as S3 refuses a second way to log in).
+// as S3 refuses a second way to log in). Menu API's workspaces hold I/O Runtime namespaces, their
+// logins in the workspace's details (`.../download`): Development (made-up-dev), Busy (1100
+// successful activations of 60 actions), WrongLogin (a login Runtime refuses), NoLogin (a namespace
+// without its login), NoRuntime (none). I/O Runtime's API is served under /runtime, with Basic
+// auth: Development's actions (a package `menu` of four, `cron/cleanup` and `helloWorld`, outside
+// a package) and 59 activations, newest first from 2026-12-16 05:46:40 UTC (55 of menu/get-menus
+// a minute apart, an application error of menu/menu-data and a developer error of menu/menu-copy
+// among them, cron/cleanup a day older, then an internal error of it with no error said);
+// filtered by action (its path only), time (both ends included) and skipped as the API does; 50
+// at most at a time (more is refused).
 
 $path = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 parse_str((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $query);
@@ -118,6 +127,94 @@ if (preg_match('#^/files/([a-z]+\.csv)$#', $path, $file) === 1) {
 
     return true;
 }
+if (str_starts_with($path, '/runtime/api/v1/namespaces/')) {
+    $logins = ['made-up-dev' => 'made-up-user:made-up-key', 'made-up-busy' => 'made-up-user:busy-key'];
+    $parts = explode('/', substr($path, strlen('/runtime/api/v1/namespaces/')));
+    $namespace = array_shift($parts);
+    $login = ($_SERVER['PHP_AUTH_USER'] ?? '') . ':' . ($_SERVER['PHP_AUTH_PW'] ?? '');
+    if (($logins[$namespace] ?? null) !== $login) {
+        return $answer(401, ['error' => 'The supplied authentication is invalid', 'code' => 'made-up']);
+    }
+    $limit = (int) ($query['limit'] ?? 30);
+    $skip = (int) ($query['skip'] ?? 0);
+    if ($limit > 50) {
+        return $answer(400, ['error' => 'The value \'' . $limit . '\' is not in the range of 0 to 50 for \'limit\'.', 'code' => 'made-up']);
+    }
+    $t0 = 1797400000000;
+    $activation = static fn (string $id, string $action, int $start, int $status, int $duration): array => [
+        'activationId' => $id, 'name' => basename($action), 'namespace' => $namespace, 'start' => $start,
+        'end' => $start + $duration, 'duration' => $duration, 'statusCode' => $status, 'version' => '0.0.1',
+        'annotations' => [['key' => 'kind', 'value' => 'nodejs:22'], ['key' => 'path', 'value' => "$namespace/$action"]],
+        'publish' => false, 'subject' => 'made-up-user',
+    ];
+    $activations = [];
+    if ($namespace === 'made-up-busy') {
+        for ($i = 0; $i < 1100; ++$i) {
+            $activations[] = $activation("busy-$i", 'busy/ping', $t0 - $i * 1000, 0, 5);
+        }
+    } else {
+        for ($i = 0; $i < 55; ++$i) {
+            $activations[] = $activation("ok-$i", 'menu/get-menus', $t0 - $i * 60000, 0, 100 + $i);
+        }
+        $activations[] = $activation('app-error', 'menu/menu-data', $t0 - 30001, 1, 40);
+        $activations[] = $activation('developer-error', 'menu/menu-copy', $t0 - 3000000, 2, 60000);
+        $activations[] = $activation('cron', 'cron/cleanup', $t0 - 86400000, 0, 2000);
+        $activations[] = $activation('internal-error', 'cron/cleanup', $t0 - 90000000, 3, 0);
+    }
+    usort($activations, static fn (array $a, array $b): int => $b['start'] <=> $a['start']);
+    if ($parts === ['actions']) {
+        $actions = [];
+        $paths = $namespace === 'made-up-busy'
+            ? ['busy/ping', ...array_map(static fn (int $i): string => "busy/ping-$i", range(1, 59))]
+            : ['menu/get-menus', 'menu/get-menus-v2', 'menu/menu-data', 'menu/menu-copy', 'cron/cleanup', 'helloWorld'];
+        foreach ($paths as $action) {
+            $actions[] = [
+                'name' => basename($action),
+                'namespace' => str_contains($action, '/') ? "$namespace/" . dirname($action) : $namespace,
+                'version' => '0.0.1', 'publish' => false, 'annotations' => [],
+            ];
+        }
+
+        return $answer(200, array_slice($actions, $skip, $limit));
+    }
+    if ($parts === ['activations']) {
+        $listed = array_values(array_filter($activations, static fn (array $one): bool =>
+            (!isset($query['name']) || "{$one['annotations'][1]['value']}" === "$namespace/{$query['name']}")
+            && (!isset($query['since']) || $one['start'] >= (int) $query['since'])
+            && (!isset($query['upto']) || $one['start'] <= (int) $query['upto'])));
+
+        return $answer(200, array_slice($listed, $skip, $limit));
+    }
+    $found = array_values(array_filter($activations, static fn (array $one): bool => $one['activationId'] === ($parts[1] ?? '')));
+    if ($parts[0] !== 'activations' || $found === [] || count($parts) > 3) {
+        return $answer(404, ['error' => 'The requested resource does not exist.', 'code' => 'made-up']);
+    }
+    $one = $found[0];
+    $time = static fn (int $ms): string => gmdate('Y-m-d\\TH:i:s', intdiv($ms, 1000)) . sprintf('.%03dZ', $ms % 1000);
+    if (($parts[2] ?? null) === 'logs') {
+        return $answer(200, ['logs' => match ($one['activationId']) {
+            // an entry of several lines (a stack trace); what is not a line is left out
+            'app-error' => [$time($one['start'] + 10) . " stderr: Menu not found for location 42\n    at menu (index.js:1:2)\n", null],
+            'developer-error' => [],
+            default => [
+                $time($one['start'] + 5) . " stdout: reading menus ({$one['activationId']})",
+                $time($one['start'] + 90) . ' stdout: 12 menus read',
+            ],
+        }]);
+    }
+
+    return $answer(200, [...$one, 'logs' => [], 'response' => [
+        'status' => $one['statusCode'] === 0 ? 'success' : ($one['statusCode'] === 1 ? 'application error' : 'action developer error'),
+        'statusCode' => 0,
+        'success' => $one['statusCode'] === 0,
+        'result' => match ($one['activationId']) {
+            'app-error' => ['error' => 'Menu not found'],
+            'developer-error' => ['error' => ['message' => 'menu/menu-copy exceeded its time limit of 60000 ms.']],
+            'internal-error' => [],
+            default => ['statusCode' => 200, 'body' => ['menus' => []]],
+        },
+    ]]);
+}
 if ($header('authorization') !== 'Bearer made-up-token') {
     return $answer(401, ['error_code' => '401013', 'message' => 'Oauth token is not valid']);
 }
@@ -149,8 +246,29 @@ if (str_starts_with($path, '/console/')) {
         ],
         '/console/organizations/111111/projects/1002/workspaces' => [
             ['id' => '3001', 'name' => 'Development', 'title' => 'Development'],
+            ['id' => '3002', 'name' => 'Busy', 'title' => 'Busy'],
+            ['id' => '3003', 'name' => 'WrongLogin', 'title' => 'WrongLogin'],
+            ['id' => '3004', 'name' => 'NoRuntime', 'title' => 'NoRuntime'],
+            ['id' => '3006', 'name' => 'Incomplete', 'title' => 'Incomplete'],
+            ['id' => '3005', 'name' => 'NoLogin', 'title' => 'NoLogin'],
         ],
     ];
+    $runtimes = [
+        '3001' => ['name' => 'made-up-dev', 'auth' => 'made-up-user:made-up-key'],
+        '3002' => ['name' => 'made-up-busy', 'auth' => 'made-up-user:busy-key'],
+        '3003' => ['name' => 'made-up-dev', 'auth' => 'made-up-user:an-old-key'],
+        '3005' => ['name' => 'made-up-dev', 'auth' => ''],
+    ];
+    if (preg_match('#^/console/organizations/111111/projects/(\d+)/workspaces/(\d+)/download$#', $path, $asked) === 1) {
+        if ($asked[2] === '3006') {
+            return $answer(200, '{"project":{"workspace":{"details":{"runtime":{"namespaces":[{"auth":"fake:private-key"');
+        }
+        $namespaces = $asked[1] === '1002' && isset($runtimes[$asked[2]]) ? [$runtimes[$asked[2]]] : [];
+
+        return $answer(200, ['project' => ['id' => $asked[1], 'workspace' => ['id' => $asked[2], 'details' => [
+            'credentials' => [], 'services' => [], 'runtime' => ['namespaces' => $namespaces],
+        ]]]]);
+    }
 
     return isset($console[$path])
         ? $answer(200, $console[$path])

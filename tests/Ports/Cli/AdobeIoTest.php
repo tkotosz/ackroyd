@@ -87,7 +87,7 @@ final class AdobeIoTest extends TestCase
             $url = "http://127.0.0.1:$server->port";
             self::assertSame('GET /', AdobeApi::named($url));
             self::assertEquals(
-                new AdobeCallFailed('GET /long', 500, str_repeat('x', 200), false),
+                new AdobeCallFailed('GET /long', 500, str_repeat('x', 200), AdobeCallFailed::PRESIGNED),
                 $api->download("$url/long?signature=private"),
             );
             $failure = $api->get(new AdobeLogin('fake'), "$url/forbidden");

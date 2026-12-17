@@ -20,7 +20,7 @@ use Turnout\Pipeline\Pipeline;
 /**
  * `cloud:proxy:open`: an outbound SOCKS proxy through an environment (`ssh -D`), in the
  * background, so requests leave from the environment's address (an allowlisted API, a service
- * only the environment reaches). The complete example every other command is ported after.
+ * only the environment reaches). The complete example of a command (ADDING-A-COMMAND.md).
  *
  * @implements AnswersQuestions<OpenProxyInput>
  */

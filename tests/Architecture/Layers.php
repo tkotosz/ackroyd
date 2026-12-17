@@ -27,6 +27,6 @@ final class Layers
                 Selector::inNamespace('Ackroyd\SelfUpdate'),
                 Selector::inNamespace('Ackroyd\Answer'),
             )
-            ->because('commands are ported one by one on top of the core; the core changes for all of them');
+            ->because('commands are built one by one on top of the core; the core changes for all of them');
     }
 }

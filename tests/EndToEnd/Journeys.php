@@ -7,6 +7,7 @@ namespace Ackroyd\Tests\EndToEnd;
 use Ackroyd\Core\ExitCode;
 use Ackroyd\Tests\Folders;
 use PHPUnit\Framework\Assert;
+use Turnout\Console\Outcome;
 
 use function Safe\json_decode;
 
@@ -97,7 +98,7 @@ final class Journeys
 
         Assert::assertSame(ExitCode::CLOUD_FAILED, $ran->code);
         Assert::assertStringContainsString('Specified project not found: missing', $ran->errors);
-        Assert::assertSame(ExitCode::NOT_PORTED, $tool->run(['appbuilder:logs', '--errors'])->code);
+        Assert::assertSame(Outcome::INVALID, $tool->run(['appbuilder:logs', '--grep', 'menu('])->code);
         Assert::assertSame(ExitCode::STATEMENT_REFUSED, $tool->run(['cloud:db:query', 'DROP TABLE x'])->code);
     }
 

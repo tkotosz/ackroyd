@@ -1,18 +1,16 @@
-# Porting a command
+# Adding a command
 
-Every command in [COMMANDS.md](COMMANDS.md) marked "skeleton" exists with its name, kind, input
-(every argument and option) and pipeline, its steps named for what they will do. Each step gives
-`NotPortedYet` until it is ported. Porting fills the steps in, one command at a time. The complete
-example to copy is `cloud:proxy:open` (`src/Cloud/Proxy/`) with `cloud:tunnel:list` and
-`cloud:tunnel:close` (`src/Cloud/Tunnel/`).
+A command is a folder of its own (`src/<Area>/<Command>/`): its `<Name>Command` (name, kind,
+pipeline), its `<Name>Input` (every argument and option), its steps, data and errors, listed in
+`src/Cli.php`. The complete example to copy is `cloud:proxy:open` (`src/Cloud/Proxy/`) with
+`cloud:tunnel:list` and `cloud:tunnel:close` (`src/Cloud/Tunnel/`).
 
 ## Steps
 
-1. **List what the existing script does**, step by step, and every way it can fail. Each step
+1. **List what the command does** (or the script it replaces), step by step, and every way it can fail. Each step
    becomes a class; each failure a domain error (a class implementing `DomainError`) or, for what
    can't be answered (a bug, a broken disk), an exception.
-2. **Give each step its real types.** A skeleton step takes and gives the command's input
-   (`ShowLogsInput|NotPortedYet`); a ported step takes what the step before gives and gives a
+2. **Give each step its real types.** A step takes what the step before gives and gives a
    value of its own (`LogFiles`, `NodeLines`) or its errors. The command's pipeline then reads as
    the flow, and PHPStan checks it end to end.
 3. **Put shared work in `src/Core/`:** what more than one command needs (running a command on
@@ -31,12 +29,12 @@ example to copy is `cloud:proxy:open` (`src/Cloud/Proxy/`) with `cloud:tunnel:li
    outputs the command reads, made up or scrubbed); the end-to-end journeys if it is a command
    people run first.
 7. **Check it by hand on a staging environment**, never production first.
-8. **Update [COMMANDS.md](COMMANDS.md):** its state, what was checked by hand and where (the
+8. **Add it to [COMMANDS.md](COMMANDS.md)** and the README's table: its state, what was checked by hand and where (the
    environment type, not its name), and what is still open.
 
 ## What a real project must show
 
-Some answers only a real Adobe Commerce Cloud project gives; find them while porting and write
+Some answers only a real Adobe Commerce Cloud project gives; find them while building a command and write
 them into COMMANDS.md: log paths on Pro and on Starter, the three Pro nodes and how to address
 each, the host of RabbitMQ's admin page on Pro, whether the project has a read-only database user,
 and the variables that hold the Fastly credentials.
