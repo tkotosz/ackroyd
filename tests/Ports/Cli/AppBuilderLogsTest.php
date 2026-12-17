@@ -307,6 +307,15 @@ final class AppBuilderLogsTest extends TestCase
         );
     }
 
+    public function testAnIncompleteWorkspaceDownloadNeverPrintsTheCredentials(): void
+    {
+        $outcome = $this->activations(new ShowActivationsInput(workspace: 'Incomplete'));
+
+        self::assertSame(ExitCode::ADOBE_FAILED, $outcome->code);
+        self::assertStringNotContainsString('private-key', print_r($outcome, true));
+        self::assertSame('Could not read the workspace configuration.', $outcome->messages[0]->lines[1]);
+    }
+
     public function testALoginRuntimeRefusesIsSaid(): void
     {
         $outcome = $this->activations(new ShowActivationsInput(workspace: 'WrongLogin'));

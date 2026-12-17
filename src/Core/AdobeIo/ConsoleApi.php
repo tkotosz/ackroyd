@@ -59,7 +59,8 @@ final readonly class ConsoleApi
             ['x-api-key' => self::API_KEY],
         );
         if ($answer instanceof AdobeCallFailed) {
-            return $answer;
+            // Even a truncated workspace download can contain credentials. Never show its body.
+            return new AdobeCallFailed($answer->call, $answer->status, 'Could not read the workspace configuration.');
         }
         $namespace = $answer;
         foreach (['project', 'workspace', 'details', 'runtime', 'namespaces', 0] as $key) {

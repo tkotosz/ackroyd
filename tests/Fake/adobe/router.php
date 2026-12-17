@@ -249,6 +249,7 @@ if (str_starts_with($path, '/console/')) {
             ['id' => '3002', 'name' => 'Busy', 'title' => 'Busy'],
             ['id' => '3003', 'name' => 'WrongLogin', 'title' => 'WrongLogin'],
             ['id' => '3004', 'name' => 'NoRuntime', 'title' => 'NoRuntime'],
+            ['id' => '3006', 'name' => 'Incomplete', 'title' => 'Incomplete'],
             ['id' => '3005', 'name' => 'NoLogin', 'title' => 'NoLogin'],
         ],
     ];
@@ -259,6 +260,9 @@ if (str_starts_with($path, '/console/')) {
         '3005' => ['name' => 'made-up-dev', 'auth' => ''],
     ];
     if (preg_match('#^/console/organizations/111111/projects/(\d+)/workspaces/(\d+)/download$#', $path, $asked) === 1) {
+        if ($asked[2] === '3006') {
+            return $answer(200, '{"project":{"workspace":{"details":{"runtime":{"namespaces":[{"auth":"fake:private-key"');
+        }
         $namespaces = $asked[1] === '1002' && isset($runtimes[$asked[2]]) ? [$runtimes[$asked[2]]] : [];
 
         return $answer(200, ['project' => ['id' => $asked[1], 'workspace' => ['id' => $asked[2], 'details' => [
