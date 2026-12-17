@@ -6,7 +6,7 @@
 // valid: `login --bare --no-open` prints a new one, after an update note on its error output),
 // "refreshfails" (the same, but the refresh is refused), "loggedout" (both expired), "never" (no
 // login at all), "badtoken" (a valid one the fake APIs refuse), "garbled" (no JSON). FAKE_AIO_SELECTION
-// says what is selected: unset or "stage" (the mesh project's Stage workspace), "menu" (another
+// says what is selected: unset or "stage" (the mesh project's Stage workspace), "shop" (another
 // project's workspace), "none" (nothing). Anything else is an error, so a test notices a call it
 // didn't expect: aio's selection and configuration are only ever read.
 
@@ -63,9 +63,9 @@ if ($args === ['config', 'get', 'console', '--json']) {
     echo match ($selection) {
         'none' => " \n",
         'numeric' => '{"org":{"id":123},"project":{"id":""}}',
-        'menu' => json_encode([
+        'shop' => json_encode([
             'org' => ['id' => '111111', 'name' => 'Made Up Org', 'code' => 'ABC123@AdobeOrg'],
-            'project' => ['id' => '1002', 'name' => 'MenuApi', 'title' => 'Menu API'],
+            'project' => ['id' => '1002', 'name' => 'ShopApi', 'title' => 'Shop API'],
             'workspace' => ['id' => '3001', 'name' => 'Development'],
         ]) . "\n",
         default => json_encode([

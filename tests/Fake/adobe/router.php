@@ -4,19 +4,19 @@
 // server, with made-up answers. One token is taken ("made-up-token"); any other is refused, as
 // both APIs answer it. The Console wants `Accept: application/json` (without it the real one
 // answers 500 with no body). Organizations: "Made Up Org" (111111, with three projects: "Made Up
-// API Mesh" named AppBuilder, "Menu API" and "Menu Management") and "Other Org". The mesh
+// API Mesh" named AppBuilder, "Shop API" and "Shop Management") and "Other Org". The mesh
 // project's workspaces: Production and Stage with a mesh, NoMesh without one, Broken whose mesh
 // can't be read, Gone whose log files can't be downloaded. Stage's mesh: two recent requests, one
 // of them readable by its RayID; its logs of any time (the times checked as the API checks them)
 // are two files of the same made-up requests of 2026-12-16 05:46 UTC (and one a day older, past a
 // file's end), downloaded from here with their own signature and no token (one sent is refused,
-// as S3 refuses a second way to log in). Menu API's workspaces hold I/O Runtime namespaces, their
+// as S3 refuses a second way to log in). Shop API's workspaces hold I/O Runtime namespaces, their
 // logins in the workspace's details (`.../download`): Development (made-up-dev), Busy (1100
 // successful activations of 60 actions), WrongLogin (a login Runtime refuses), NoLogin (a namespace
 // without its login), NoRuntime (none). I/O Runtime's API is served under /runtime, with Basic
-// auth: Development's actions (a package `menu` of four, `cron/cleanup` and `helloWorld`, outside
-// a package) and 59 activations, newest first from 2026-12-16 05:46:40 UTC (55 of menu/get-menus
-// a minute apart, an application error of menu/menu-data and a developer error of menu/menu-copy
+// auth: Development's actions (a package `shop` of four, `cron/cleanup` and `helloWorld`, outside
+// a package) and 59 activations, newest first from 2026-12-16 05:46:40 UTC (55 of shop/get-shops
+// a minute apart, an application error of shop/shop-data and a developer error of shop/shop-copy
 // among them, cron/cleanup a day older, then an internal error of it with no error said);
 // filtered by action (its path only), time (both ends included) and skipped as the API does; 50
 // at most at a time (more is refused).
@@ -72,8 +72,8 @@ $row = static fn (int $time, array $logs, string $ray, string $url, string $meth
 ];
 $mesh = 'https://edge-graph.example/api/mesh-stage/graphql';
 $requests = [
-    'ok' => $row(1797400001000, [$debug('Parsing request'), $details('Commerce_menu', 200, 120, 'req-0001', 'origin-1')],
-        'bbbb000000000001', "$mesh?operationName=Menu&query=query%20Menu%7Bmenu%7D", 'GET', 200),
+    'ok' => $row(1797400001000, [$debug('Parsing request'), $details('Commerce_shop', 200, 120, 'req-0001', 'origin-1')],
+        'bbbb000000000001', "$mesh?operationName=Shop&query=query%20Shop%7Bshop%7D", 'GET', 200),
     'fastly' => $row(1797400002000, [$debug('Parsing request'), $details('Commerce_categoryList', 503, 30012, 'req-0002', null), $graphQlError($fastlyPage)],
         'bbbb000000000002', "$mesh?query=query(%24id%3AInt)%7BCommerce_categoryList%3AcategoryList%7Bid%7D%7D&variables=%7B%22id%22%3A1%7D", 'GET', 500, 'error'),
     'unauthorized' => $row(1797400003000, [$details('Commerce_generateCustomerToken', 401, 286, 'req-0003', 'origin-2')],
@@ -95,11 +95,11 @@ $csv = static function (array $rows): string {
 $repeated = [];
 foreach ([60000, 50100, 80100] as $i => $duration) {
     $repeated[] = $row(1797393600000 + $i * 1000, [
-        $details('menu', 500, $duration, "req-$i", $i === 1 ? 'origin' : null),
+        $details('shop', 500, $duration, "req-$i", $i === 1 ? 'origin' : null),
         $graphQlError('Down'),
         $graphQlError($fastlyPage),
         $graphQlError(str_replace('123456789', '987654321', $fastlyPage)),
-    ], "repeat-$i", "$mesh?operationName=Menu", 'GET', 200);
+    ], "repeat-$i", "$mesh?operationName=Shop", 'GET', 200);
 }
 $broken = $row(1797393660000, [], 'broken', $mesh, 'GET', 500);
 $broken[2] = '[';
@@ -154,10 +154,10 @@ if (str_starts_with($path, '/runtime/api/v1/namespaces/')) {
         }
     } else {
         for ($i = 0; $i < 55; ++$i) {
-            $activations[] = $activation("ok-$i", 'menu/get-menus', $t0 - $i * 60000, 0, 100 + $i);
+            $activations[] = $activation("ok-$i", 'shop/get-shops', $t0 - $i * 60000, 0, 100 + $i);
         }
-        $activations[] = $activation('app-error', 'menu/menu-data', $t0 - 30001, 1, 40);
-        $activations[] = $activation('developer-error', 'menu/menu-copy', $t0 - 3000000, 2, 60000);
+        $activations[] = $activation('app-error', 'shop/shop-data', $t0 - 30001, 1, 40);
+        $activations[] = $activation('developer-error', 'shop/shop-copy', $t0 - 3000000, 2, 60000);
         $activations[] = $activation('cron', 'cron/cleanup', $t0 - 86400000, 0, 2000);
         $activations[] = $activation('internal-error', 'cron/cleanup', $t0 - 90000000, 3, 0);
     }
@@ -166,7 +166,7 @@ if (str_starts_with($path, '/runtime/api/v1/namespaces/')) {
         $actions = [];
         $paths = $namespace === 'made-up-busy'
             ? ['busy/ping', ...array_map(static fn (int $i): string => "busy/ping-$i", range(1, 59))]
-            : ['menu/get-menus', 'menu/get-menus-v2', 'menu/menu-data', 'menu/menu-copy', 'cron/cleanup', 'helloWorld'];
+            : ['shop/get-shops', 'shop/get-shops-v2', 'shop/shop-data', 'shop/shop-copy', 'cron/cleanup', 'helloWorld'];
         foreach ($paths as $action) {
             $actions[] = [
                 'name' => basename($action),
@@ -194,11 +194,11 @@ if (str_starts_with($path, '/runtime/api/v1/namespaces/')) {
     if (($parts[2] ?? null) === 'logs') {
         return $answer(200, ['logs' => match ($one['activationId']) {
             // an entry of several lines (a stack trace); what is not a line is left out
-            'app-error' => [$time($one['start'] + 10) . " stderr: Menu not found for location 42\n    at menu (index.js:1:2)\n", null],
+            'app-error' => [$time($one['start'] + 10) . " stderr: Shop not found for store 42\n    at shop (index.js:1:2)\n", null],
             'developer-error' => [],
             default => [
-                $time($one['start'] + 5) . " stdout: reading menus ({$one['activationId']})",
-                $time($one['start'] + 90) . ' stdout: 12 menus read',
+                $time($one['start'] + 5) . " stdout: reading shops ({$one['activationId']})",
+                $time($one['start'] + 90) . ' stdout: 12 shops read',
             ],
         }]);
     }
@@ -208,10 +208,10 @@ if (str_starts_with($path, '/runtime/api/v1/namespaces/')) {
         'statusCode' => 0,
         'success' => $one['statusCode'] === 0,
         'result' => match ($one['activationId']) {
-            'app-error' => ['error' => 'Menu not found'],
-            'developer-error' => ['error' => ['message' => 'menu/menu-copy exceeded its time limit of 60000 ms.']],
+            'app-error' => ['error' => 'Shop not found'],
+            'developer-error' => ['error' => ['message' => 'shop/shop-copy exceeded its time limit of 60000 ms.']],
             'internal-error' => [],
-            default => ['statusCode' => 200, 'body' => ['menus' => []]],
+            default => ['statusCode' => 200, 'body' => ['shops' => []]],
         },
     ]]);
 }
@@ -233,8 +233,8 @@ if (str_starts_with($path, '/console/')) {
         ],
         '/console/organizations/111111/projects' => [
             ['id' => '1001', 'name' => 'AppBuilder', 'title' => 'Made Up API Mesh', 'org_id' => '111111'],
-            ['id' => '1002', 'name' => 'MenuApi', 'title' => 'Menu API', 'org_id' => '111111'],
-            ['id' => '1003', 'name' => 'MenuManagement', 'title' => 'Menu Management', 'org_id' => '111111'],
+            ['id' => '1002', 'name' => 'ShopApi', 'title' => 'Shop API', 'org_id' => '111111'],
+            ['id' => '1003', 'name' => 'ShopManagement', 'title' => 'Shop Management', 'org_id' => '111111'],
         ],
         '/console/organizations/222222/projects' => [],
         '/console/organizations/111111/projects/1001/workspaces' => [
@@ -310,7 +310,7 @@ if ($asked[2] === 'mesh-production' && $what === '') {
     return $answer(200, ['presignedUrls' => [[], ['url' => 'one'], ['url' => 'two', 'key' => 'file', 'size' => '45']]]);
 }
 if ($what === 'success' || $what === 'mixed') {
-    $calls = [$details('menu', 200, 15, 'req-ok', 'origin')];
+    $calls = [$details('shop', 200, 15, 'req-ok', 'origin')];
     if ($what === 'mixed') {
         $calls[] = $details('login', 400, 16, 'req-bad', 'origin');
     }

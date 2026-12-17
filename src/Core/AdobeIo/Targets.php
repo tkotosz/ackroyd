@@ -14,7 +14,7 @@ use Tkotosz\NoThrow\NoThrow;
 /**
  * The organization, project and workspace a command works on, found through the Console API by
  * what was asked: an id, a name or a title (the case ignored), else a part of one name or title
- * that only one of them holds (`menu`). What is not asked is `aio`'s selection, read only: the
+ * that only one of them holds (`shop`). What is not asked is `aio`'s selection, read only: the
  * organization from `ACKROYD_ADOBE_ORG` first, the project only within the selected organization,
  * the workspace only within the selected project.
  */

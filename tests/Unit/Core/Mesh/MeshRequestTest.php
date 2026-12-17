@@ -137,8 +137,8 @@ final class MeshRequestTest extends TestCase
         yield 'its name' => ['https://mesh.example/?operationName=Cart&query=query%20Other%7Ba%7D', 'Cart'];
         yield 'the query\'s name' => ['https://mesh.example/?query=mutation%20SignIn(%24e%3AString)%7Bx%7D', 'SignIn'];
         yield 'the query\'s first field' => [
-            'https://mesh.example/?query=query(%24k%3AString!)%7BCommerce_menu%3Amenu%7Bid%7D%7D',
-            'Commerce_menu',
+            'https://mesh.example/?query=query(%24k%3AString!)%7BCommerce_shop%3Ashop%7Bid%7D%7D',
+            'Commerce_shop',
         ];
         yield 'no query' => ['https://mesh.example/graphql', ''];
         yield 'no URL' => ['', ''];

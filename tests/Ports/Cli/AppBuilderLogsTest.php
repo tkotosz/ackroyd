@@ -30,8 +30,8 @@ use Turnout\Console\Tone;
  */
 final class AppBuilderLogsTest extends TestCase
 {
-    private const string DEV = 'project Menu API (MenuApi), workspace Development (namespace made-up-dev)';
-    private const string NOTED = 'Project Menu API (MenuApi), workspace Development (namespace made-up-dev)';
+    private const string DEV = 'project Shop API (ShopApi), workspace Development (namespace made-up-dev)';
+    private const string NOTED = 'Project Shop API (ShopApi), workspace Development (namespace made-up-dev)';
     private const string KEPT = 'I/O Runtime keeps activations and their logs for a few days only.';
     private const string LOGS = 'Their log lines: --logs (only the lines matching a regex: --grep <regex>).';
     private const string MORE = 'More: --limit (at most 200), or a time (--since, --until).';
@@ -43,7 +43,7 @@ final class AppBuilderLogsTest extends TestCase
     {
         $this->home = Folders::make('home');
         $this->adobe = FakeServer::php('adobe/router.php');
-        $_ENV['FAKE_AIO_SELECTION'] = 'menu';
+        $_ENV['FAKE_AIO_SELECTION'] = 'shop';
     }
 
     protected function tearDown(): void
@@ -58,9 +58,9 @@ final class AppBuilderLogsTest extends TestCase
         $outcome = $this->activations(new ShowActivationsInput(limit: 3));
 
         self::assertSame([
-            ['2026-12-16 05:46:40', 'menu/get-menus', 'ok', 100, 'ok-0', null],
-            ['2026-12-16 05:46:09', 'menu/menu-data', 'application error', 40, 'app-error', 'Menu not found'],
-            ['2026-12-16 05:45:40', 'menu/get-menus', 'ok', 101, 'ok-1', null],
+            ['2026-12-16 05:46:40', 'shop/get-shops', 'ok', 100, 'ok-0', null],
+            ['2026-12-16 05:46:09', 'shop/shop-data', 'application error', 40, 'app-error', 'Shop not found'],
+            ['2026-12-16 05:45:40', 'shop/get-shops', 'ok', 101, 'ok-1', null],
         ], self::rows($outcome));
         self::assertSame(['time', 'action', 'status', 'ms', 'activation', 'error'], $outcome->table?->columns);
         self::assertEquals(
@@ -79,7 +79,7 @@ final class AppBuilderLogsTest extends TestCase
         $expected = $this->activations(new ShowActivationsInput(limit: 2));
         foreach (
             [
-            new ShowActivationsInput(project: 'menu api', workspace: 'development', limit: 2),
+            new ShowActivationsInput(project: 'shop api', workspace: 'development', limit: 2),
             new ShowActivationsInput('1002', '3001', '111111', limit: 2),
             ] as $input
         ) {
@@ -105,12 +105,12 @@ final class AppBuilderLogsTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function actions(): iterable
     {
-        yield 'its name' => ['MENU-DATA', 'menu/menu-data'];
-        yield 'its path, the case ignored' => [' Menu/Get-Menus ', 'menu/get-menus'];
+        yield 'its name' => ['SHOP-DATA', 'shop/shop-data'];
+        yield 'its path, the case ignored' => [' Shop/Get-Shops ', 'shop/get-shops'];
         yield 'a part only one holds' => ['clean', 'cron/cleanup'];
         yield 'a part, the case ignored' => ['OWORL', 'helloWorld'];
         yield 'one outside a package' => ['helloworld', 'helloWorld'];
-        yield 'its name, though others hold it' => ['get-menus', 'menu/get-menus'];
+        yield 'its name, though others hold it' => ['get-shops', 'shop/get-shops'];
     }
 
     #[DataProvider('actions')]
@@ -137,7 +137,7 @@ final class AppBuilderLogsTest extends TestCase
         $outcome = $this->activations(new ShowActivationsInput(workspace: 'Busy', action: 'ping-59'));
 
         self::assertSame(
-            'Project Menu API (MenuApi), workspace Busy (namespace made-up-busy), action busy/ping-59: no activations.',
+            'Project Shop API (ShopApi), workspace Busy (namespace made-up-busy), action busy/ping-59: no activations.',
             $outcome->messages[0]->lines[0],
         );
     }
@@ -147,13 +147,13 @@ final class AppBuilderLogsTest extends TestCase
         $none = $this->activations(new ShowActivationsInput(action: 'nope'));
         self::assertEquals(Outcome::failure(
             'No action "nope" in the ' . self::DEV . '.',
-            'Its actions: cron/cleanup, helloWorld, menu/get-menus, menu/get-menus-v2, menu/menu-copy, '
-            . 'menu/menu-data.',
+            'Its actions: cron/cleanup, helloWorld, shop/get-shops, shop/get-shops-v2, shop/shop-copy, '
+            . 'shop/shop-data.',
         )->exitingWith(ExitCode::NOT_FOUND), $none);
 
-        $several = $this->activations(new ShowActivationsInput(action: 'menu-'));
+        $several = $this->activations(new ShowActivationsInput(action: 'shop-'));
         self::assertEquals(Outcome::failure(
-            '"menu-" matches several actions of the ' . self::DEV . ': menu/menu-copy, menu/menu-data.',
+            '"shop-" matches several actions of the ' . self::DEV . ': shop/shop-copy, shop/shop-data.',
             'Name one of them (its name, or package/action).',
         )->exitingWith(ExitCode::NOT_FOUND), $several);
     }
@@ -163,10 +163,10 @@ final class AppBuilderLogsTest extends TestCase
         $outcome = $this->activations(new ShowActivationsInput(errors: true));
 
         self::assertSame([
-            ['2026-12-16 05:46:09', 'menu/menu-data', 'application error', 40, 'app-error', 'Menu not found'],
+            ['2026-12-16 05:46:09', 'shop/shop-data', 'application error', 40, 'app-error', 'Shop not found'],
             [
-                '2026-12-16 04:56:40', 'menu/menu-copy', 'developer error', 60000, 'developer-error',
-                '{"message":"menu/menu-copy exceeded its time limit of 60000 ms."}',
+                '2026-12-16 04:56:40', 'shop/shop-copy', 'developer error', 60000, 'developer-error',
+                '{"message":"shop/shop-copy exceeded its time limit of 60000 ms."}',
             ],
             ['2026-12-15 04:46:40', 'cron/cleanup', 'internal error', 0, 'internal-error', null],
         ], self::rows($outcome));
@@ -179,7 +179,7 @@ final class AppBuilderLogsTest extends TestCase
 
         self::assertSame([], self::rows($outcome));
         self::assertSame([
-            'Project Menu API (MenuApi), workspace Busy (namespace made-up-busy): no failed activations.',
+            'Project Shop API (ShopApi), workspace Busy (namespace made-up-busy): no failed activations.',
             'Only the latest 1000 activations were looked through for failed ones: name a time (--since, --until) '
             . 'or an action to look further back.',
             self::KEPT,
@@ -216,19 +216,19 @@ final class AppBuilderLogsTest extends TestCase
         $outcome = $this->activations(new ShowActivationsInput(since: '2026-12-16 05:45:40', logs: true));
 
         self::assertEquals(Outcome::text(
-            'menu/get-menus ok-1 2026-12-16T05:45:40.005Z stdout: reading menus (ok-1)',
-            'menu/get-menus ok-1 2026-12-16T05:45:40.090Z stdout: 12 menus read',
-            'menu/menu-data app-error 2026-12-16T05:46:10.009Z stderr: Menu not found for location 42',
-            'menu/menu-data app-error     at menu (index.js:1:2)',
-            'menu/menu-data app-error 2026-12-16 05:46:09 application error: Menu not found',
-            'menu/get-menus ok-0 2026-12-16T05:46:40.005Z stdout: reading menus (ok-0)',
-            'menu/get-menus ok-0 2026-12-16T05:46:40.090Z stdout: 12 menus read',
+            'shop/get-shops ok-1 2026-12-16T05:45:40.005Z stdout: reading shops (ok-1)',
+            'shop/get-shops ok-1 2026-12-16T05:45:40.090Z stdout: 12 shops read',
+            'shop/shop-data app-error 2026-12-16T05:46:10.009Z stderr: Shop not found for store 42',
+            'shop/shop-data app-error     at shop (index.js:1:2)',
+            'shop/shop-data app-error 2026-12-16 05:46:09 application error: Shop not found',
+            'shop/get-shops ok-0 2026-12-16T05:46:40.005Z stdout: reading shops (ok-0)',
+            'shop/get-shops ok-0 2026-12-16T05:46:40.090Z stdout: 12 shops read',
         )->with(Tone::Note, self::NOTED . ', since 2026-12-16 05:45:40 UTC: 3 activations.', self::KEPT), $outcome);
 
-        $silent = $this->activations(new ShowActivationsInput(action: 'menu-copy', logs: true));
+        $silent = $this->activations(new ShowActivationsInput(action: 'shop-copy', logs: true));
         self::assertSame([
-            'menu/menu-copy developer-error 2026-12-16 04:56:40 developer error: '
-            . '{"message":"menu/menu-copy exceeded its time limit of 60000 ms."}',
+            'shop/shop-copy developer-error 2026-12-16 04:56:40 developer error: '
+            . '{"message":"shop/shop-copy exceeded its time limit of 60000 ms."}',
         ], $silent->messages[0]->lines);
     }
 
@@ -237,10 +237,10 @@ final class AppBuilderLogsTest extends TestCase
         $outcome = $this->activations(new ShowActivationsInput(limit: 5, grep: 'NOT found|ok-2\)'));
 
         self::assertEquals(Outcome::text(
-            'menu/get-menus ok-2 2026-12-16T05:44:40.005Z stdout: reading menus (ok-2)',
-            'menu/menu-data app-error 2026-12-16T05:46:10.009Z stderr: Menu not found for location 42',
-            'menu/menu-data app-error     at menu (index.js:1:2)',
-            'menu/menu-data app-error 2026-12-16 05:46:09 application error: Menu not found',
+            'shop/get-shops ok-2 2026-12-16T05:44:40.005Z stdout: reading shops (ok-2)',
+            'shop/shop-data app-error 2026-12-16T05:46:10.009Z stderr: Shop not found for store 42',
+            'shop/shop-data app-error     at shop (index.js:1:2)',
+            'shop/shop-data app-error 2026-12-16 05:46:09 application error: Shop not found',
         )->with(
             Tone::Note,
             self::NOTED . ': the latest 5 activations (there are more), 2 with lines matching.',
@@ -265,7 +265,7 @@ final class AppBuilderLogsTest extends TestCase
         yield 'no activations' => [new ShowActivationsInput(limit: 0), ['limit' => 'from 1 to 200']];
         yield 'too many' => [new ShowActivationsInput(limit: 201), ['limit' => 'from 1 to 200']];
         yield 'a pattern that does not compile' => [
-            new ShowActivationsInput(grep: 'menu('),
+            new ShowActivationsInput(grep: 'shop('),
             ['grep' => 'a regular expression (PCRE) that compiles'],
         ];
     }
@@ -296,7 +296,7 @@ final class AppBuilderLogsTest extends TestCase
     public function testAWorkspaceWithoutRuntimeIsNotFound(): void
     {
         self::assertEquals(Outcome::failure(
-            'The project Menu API (MenuApi), workspace NoRuntime has no I/O Runtime namespace.',
+            'The project Shop API (ShopApi), workspace NoRuntime has no I/O Runtime namespace.',
             'Only an App Builder workspace with Runtime enabled has activations.',
         )->exitingWith(ExitCode::NOT_FOUND), $this->activations(new ShowActivationsInput(workspace: 'NoRuntime')));
         unset($_ENV['FAKE_AIO_SELECTION']);
