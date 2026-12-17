@@ -4,21 +4,33 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Fastly\Purge;
 
-use Ackroyd\Core\NotPortedYet;
+use Ackroyd\Core\ConfirmProduction;
+use Ackroyd\Core\Error\CloudCallFailed;
+use Ackroyd\Core\Error\ProductionNotConfirmed;
+use Ackroyd\Core\Error\ToolMissing;
+use Ackroyd\Core\Production;
+use Generator;
 use Tkotosz\NoThrow\NoThrow;
+use Turnout\Pipeline\Effects;
 
-/**
- * On an environment whose type is production (from the API, not its name): asked to confirm in a
- * terminal; without one, refused unless `--allow-production` was given.
- *
- * Not ported yet: gives NotPortedYet (PORTING.md).
- */
+/** On a production environment: confirmed in a terminal, or `--allow-production` given. */
 final readonly class CheckProduction
 {
-    // @phpstan-ignore return.unusedType (the type it gives once ported; until then only NotPortedYet)
     #[NoThrow]
-    public function __invoke(PurgeFastlyInput $input): PurgeFastlyInput|NotPortedYet
+    public function __construct(private Production $production)
     {
-        return new NotPortedYet(self::class);
+    }
+
+    /** @return Generator<int, ConfirmProduction, mixed, PurgeAsked|ProductionNotConfirmed|CloudCallFailed|ToolMissing> */
+    #[Effects]
+    public function __invoke(PurgeAsked $asked): Generator
+    {
+        $stopped = yield from $this->production->check(
+            $asked->target,
+            $asked->input->allowProduction,
+            "purge {$asked->what()} from its Fastly cache",
+        );
+
+        return $stopped ?? $asked;
     }
 }

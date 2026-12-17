@@ -9,9 +9,14 @@
 // "allowlist" (one address, its subnet given as a string), "empty", "big" (150 entries) and
 // "repeating" (the same 100 entries on every page, as a server ignoring `page` would). More
 // services: svc000 with no active version, svc456 whose active version has no ACLs, svc321 with
-// one ACL (svc123's "allowlist"), svc789 whose ACLs can't be listed, svc790 with an ACL whose
-// entries can't be read. Any other token is refused and any other path not found, as Fastly
-// answers them.
+// one ACL (svc123's "allowlist") whose version 4's VCL checks it, svc789 whose ACLs can't be
+// listed, svc790 with an ACL whose entries can't be read. svc123's version 12 serves
+// www.example.com and *.shop.example.com. Writes: a URL purged (on one of those domains; its
+// VCL refuses /refused with an HTML page), a
+// surrogate key and everything purged, an entry added (given back as sent; a comment "refused"
+// is refused, "empty" answered without the entry) and one removed (when the ACL has it); each written, as "METHOD path body", to the
+// file FAKE_FASTLY_LOG names. Any other write is refused with 405. Any other token is refused and
+// any other path not found, as Fastly answers them.
 
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $query = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
@@ -22,6 +27,7 @@ if (($_SERVER['HTTP_FASTLY_KEY'] ?? '') !== 'made-up-token') {
 
     return true;
 }
+$method = $_SERVER['REQUEST_METHOD'];
 $vcl = "sub vcl_recv {\n#FASTLY recv\n  return(lookup);\n}\n\nsub vcl_hash {\n  set req.hash += req.url;\n  return(hash);\n}\n";
 $answers = [
     '/service/svc123/details' => [
@@ -63,6 +69,11 @@ $answers = [
     '/service/svc790/version/6/acl' => [['id' => 'acl-gone', 'name' => 'gone', 'version' => '6']],
     '/service/svc321/details' => ['name' => 'one-acl', 'active_version' => ['number' => 4], 'versions' => []],
     '/service/svc321/version/4/acl' => [['id' => 'acl-allow', 'name' => 'allowlist', 'version' => '4']],
+    '/service/svc321/version/4/generated_vcl' => ['content' => "sub vcl_recv {\n  if (client.ip ~ allowlist) { return(pass); }\n}\n"],
+    '/service/svc123/version/12/domain' => [
+        ['name' => 'www.example.com', 'version' => 12],
+        ['name' => '*.shop.example.com', 'version' => 12],
+    ],
 ];
 $entry = static fn (string $id, string $ip, mixed $subnet, string $negated, ?string $comment, string $created, string $updated): array => [
     'id' => $id, 'ip' => $ip, 'subnet' => $subnet, 'negated' => $negated, 'comment' => $comment,
@@ -87,6 +98,59 @@ $entries = [
         range(0, 99),
     ),
 ];
+if ($method !== 'GET') {
+    $body = (string) file_get_contents('php://input');
+    if (getenv('FAKE_FASTLY_LOG')) {
+        file_put_contents((string) getenv('FAKE_FASTLY_LOG'), trim("$method {$_SERVER['REQUEST_URI']} $body") . "\n", FILE_APPEND);
+    }
+    parse_str($body, $form);
+    $ok = static function (array $answer): bool {
+        echo json_encode($answer);
+
+        return true;
+    };
+    if ($method === 'POST' && $path === '/purge/www.example.com/refused') {
+        http_response_code(403);
+        header('Content-Type: text/html');
+        echo "<!DOCTYPE HTML>\n<HTML><HEAD>\n<TITLE>Error</TITLE>\n</HEAD><BODY>\n403 Forbidden.\n</BODY></HTML>\n";
+
+        return true;
+    }
+    if ($method === 'POST' && preg_match('#^/purge/(?:www\.example\.com|[a-z]+\.shop\.example\.com)/#', $path) === 1) {
+        return $ok(['status' => 'ok', 'id' => 'purge-url-1']);
+    }
+    if ($method === 'POST' && str_starts_with($path, '/service/svc123/purge/')) {
+        return $ok(['status' => 'ok', 'id' => 'purge-key-1']);
+    }
+    if ($method === 'POST' && $path === '/service/svc123/purge_all') {
+        return $ok(['status' => 'ok']);
+    }
+    if ($method === 'POST' && preg_match('#^/service/svc(?:123|321)/acl/([^/]+)/entry$#', $path, $matched) === 1 && isset($entries[$matched[1]])) {
+        if (($form['comment'] ?? '') === 'empty') {
+            return $ok([]);
+        }
+        if (($form['comment'] ?? '') === 'refused') {
+            http_response_code(400);
+            echo '{"msg":"Bad request","detail":"Invalid value for ip"}';
+
+            return true;
+        }
+
+        return $ok([
+            'id' => 'new-entry', 'ip' => $form['ip'] ?? '', 'subnet' => isset($form['subnet']) ? (int) $form['subnet'] : null,
+            'negated' => (string) ($form['negated'] ?? '0'), 'comment' => $form['comment'] ?? '',
+            'created_at' => '2026-12-17T10:00:00Z', 'updated_at' => '2026-12-17T10:00:00Z', 'service_id' => 'svc123',
+        ]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/service/svc(?:123|321)/acl/([^/]+)/entry/([^/]+)$#', $path, $matched) === 1
+        && in_array($matched[2], array_column($entries[$matched[1]] ?? [], 'id'), true)) {
+        return $ok(['status' => 'ok']);
+    }
+    http_response_code(405);
+    echo '{"msg":"Method not allowed","detail":"' . $method . ' ' . $path . '"}';
+
+    return true;
+}
 if (preg_match('#^/service/svc(?:123|321)/acl/([^/]+)/entries$#', $path, $matched) === 1 && isset($entries[$matched[1]])) {
     parse_str($query, $asked);
     $perPage = (int) ($asked['per_page'] ?? 100);

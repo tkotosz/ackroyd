@@ -4,20 +4,25 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Fastly\Purge;
 
-use Ackroyd\Core\NotPortedYet;
+use Ackroyd\Core\Error\CloudCallFailed;
+use Ackroyd\Core\Error\NoFastly;
+use Ackroyd\Core\Error\ToolMissing;
+use Ackroyd\Core\Fastly\FastlyAccess;
+use Ackroyd\Core\Fastly\FastlyCredentials;
 use Tkotosz\NoThrow\NoThrow;
 
-/**
- * FASTLY_SERVICE_ID and FASTLY_API_TOKEN read over SSH (`printenv`), kept in memory for this run only.
- *
- * Not ported yet: gives NotPortedYet (PORTING.md).
- */
+/** The environment's Fastly service and token, read on it over SSH; in memory only. */
 final readonly class ReadFastlyCredentials
 {
-    // @phpstan-ignore return.unusedType (the type it gives once ported; until then only NotPortedYet)
     #[NoThrow]
-    public function __invoke(PurgeFastlyInput $input): PurgeFastlyInput|NotPortedYet
+    public function __construct(private FastlyAccess $fastly)
     {
-        return new NotPortedYet(self::class);
+    }
+
+    public function __invoke(PurgeAsked $asked): PurgeService|NoFastly|CloudCallFailed|ToolMissing
+    {
+        $credentials = $this->fastly->credentials($asked->target);
+
+        return $credentials instanceof FastlyCredentials ? new PurgeService($asked, $credentials) : $credentials;
     }
 }

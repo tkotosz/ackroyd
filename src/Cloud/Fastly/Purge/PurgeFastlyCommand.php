@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Fastly\Purge;
 
-use Ackroyd\Answer\ReportNotPorted;
+use Ackroyd\Answer\ReportCloudCallFailed;
+use Ackroyd\Answer\ReportFastlyFailed;
+use Ackroyd\Answer\ReportNoFastly;
+use Ackroyd\Answer\ReportProductionNotConfirmed;
+use Ackroyd\Answer\ReportToolMissing;
 use Ackroyd\Core\Kind;
 use Turnout\Console\Command;
 use Turnout\Console\Outcome;
@@ -12,8 +16,9 @@ use Turnout\Console\SomethingBroke;
 use Turnout\Pipeline\Pipeline;
 
 /**
- * `cloud:fastly:purge`: one URL, one surrogate key, or everything (`--all`, with the production
- * step). A skeleton: its steps are named, none is ported yet.
+ * `cloud:fastly:purge`: one URL, one surrogate key, or everything (`--all`) purged from the
+ * environment's Fastly service. A production environment is confirmed first (or
+ * `--allow-production`); the credentials are read on the environment, held in memory for the run.
  */
 #[Command(
     'cloud:fastly:purge',
@@ -26,10 +31,18 @@ final readonly class PurgeFastlyCommand
     public function __invoke(): Pipeline
     {
         return Pipeline::for(PurgeFastlyInput::class, 'cloud:fastly:purge command')
-            ->pipe(ReadFastlyCredentials::class)
+            ->pipe(CheckPurgeOptions::class)
             ->pipe(CheckProduction::class)
+            ->pipe(ReadFastlyCredentials::class)
             ->pipe(Purge::class)
-            ->pipeError(ReportNotPorted::class)
+            ->pipeError(ReportBadPurgeOptions::class)
+            ->pipeError(ReportProductionNotConfirmed::class)
+            ->pipeError(ReportNoFastly::class)
+            ->pipeError(ReportNotOnService::class)
+            ->pipeError(ReportUrlPurgeRefused::class)
+            ->pipeError(ReportFastlyFailed::class)
+            ->pipeError(ReportToolMissing::class)
+            ->pipeError(ReportCloudCallFailed::class)
             ->pipeError(SomethingBroke::class);
     }
 }

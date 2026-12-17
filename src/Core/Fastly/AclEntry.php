@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ackroyd\Cloud\Fastly\AclList;
+namespace Ackroyd\Core\Fastly;
 
 use Safe\Exceptions\SafeExceptionInterface;
 use Tkotosz\NoThrow\NoThrow;

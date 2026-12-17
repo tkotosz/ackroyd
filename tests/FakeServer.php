@@ -30,12 +30,19 @@ final class FakeServer
         );
     }
 
-    /** A PHP built-in server with one of the fakes' routers (`rabbitmq/router.php`). */
-    public static function php(string $router): self
+    /**
+     * A PHP built-in server with one of the fakes' routers (`rabbitmq/router.php`).
+     *
+     * @param array<string, string> $env more environment for the router (`FAKE_FASTLY_LOG`)
+     */
+    public static function php(string $router, array $env = []): self
     {
         $port = self::freePort();
 
-        return self::started(new Process([PHP_BINARY, '-S', "127.0.0.1:$port", Folders::fake($router)]), $port);
+        return self::started(
+            new Process([PHP_BINARY, '-S', "127.0.0.1:$port", Folders::fake($router)], env: $env === [] ? null : $env),
+            $port,
+        );
     }
 
     public static function freePort(): int

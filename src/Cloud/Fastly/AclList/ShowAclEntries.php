@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Fastly\AclList;
 
+use Ackroyd\Core\Fastly\AclEntry;
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Console\Outcome;
 use Turnout\Console\Table;

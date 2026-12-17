@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Fastly\AclAdd;
 
-use Ackroyd\Answer\ReportNotPorted;
+use Ackroyd\Answer\ReportCloudCallFailed;
+use Ackroyd\Answer\ReportFastlyFailed;
+use Ackroyd\Answer\ReportNoFastly;
+use Ackroyd\Answer\ReportNoSuchAcl;
+use Ackroyd\Answer\ReportProductionNotConfirmed;
+use Ackroyd\Answer\ReportToolMissing;
 use Ackroyd\Core\Kind;
 use Turnout\Console\Command;
 use Turnout\Console\Outcome;
@@ -12,9 +17,9 @@ use Turnout\Console\SomethingBroke;
 use Turnout\Pipeline\Pipeline;
 
 /**
- * `cloud:fastly:acl:add <acl> <ip>`: an IP or a range added. It takes effect without a new VCL
- * version, but only if the VCL checks that ACL. A skeleton: its steps are named, none is ported
- * yet.
+ * `cloud:fastly:acl:add <acl> <ip>`: an IP or a range added to an edge ACL of the active version.
+ * It takes effect at once, without a new VCL version, but only if the VCL checks that ACL. A
+ * production environment is confirmed first (or `--allow-production`).
  */
 #[Command('cloud:fastly:acl:add', 'Adds an IP or a range to an edge ACL', tags: [Kind::Write])]
 final readonly class AddAclEntryCommand
@@ -23,10 +28,17 @@ final readonly class AddAclEntryCommand
     public function __invoke(): Pipeline
     {
         return Pipeline::for(AddAclEntryInput::class, 'cloud:fastly:acl:add command')
-            ->pipe(ReadFastlyCredentials::class)
+            ->pipe(CheckEntry::class)
             ->pipe(CheckProduction::class)
+            ->pipe(ReadFastlyCredentials::class)
             ->pipe(AddEntry::class)
-            ->pipeError(ReportNotPorted::class)
+            ->pipeError(ReportBadAclEntry::class)
+            ->pipeError(ReportProductionNotConfirmed::class)
+            ->pipeError(ReportNoFastly::class)
+            ->pipeError(ReportNoSuchAcl::class)
+            ->pipeError(ReportFastlyFailed::class)
+            ->pipeError(ReportToolMissing::class)
+            ->pipeError(ReportCloudCallFailed::class)
             ->pipeError(SomethingBroke::class);
     }
 }
