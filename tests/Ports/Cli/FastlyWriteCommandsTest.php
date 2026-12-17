@@ -137,6 +137,24 @@ final class FastlyWriteCommandsTest extends TestCase
         self::assertSame(['POST /service/svc123/purge/cat_p%2012'], $this->writes());
     }
 
+    public function testAKeyOrAUrlIsSoftPurgedWhenAsked(): void
+    {
+        self::assertEquals(
+            Outcome::success(
+                'Soft-purged surrogate key ch_demo_en from Fastly service svc123 (purge id purge-key-1): marked stale.',
+                'Served stale while the next request revalidates it (within its stale-while-revalidate time), then '
+                . 'fresh from the origin.',
+            ),
+            $this->purge(new PurgeFastlyInput('abc', 'staging', key: 'ch_demo_en', soft: true)),
+        );
+        $this->purge(new PurgeFastlyInput('abc', 'staging', url: 'https://www.example.com/page', soft: true));
+
+        self::assertSame(
+            ['POST /service/svc123/purge/ch_demo_en [soft]', 'POST /purge/www.example.com/page [soft]'],
+            $this->writes(),
+        );
+    }
+
     public function testEverythingIsPurged(): void
     {
         self::assertEquals(
@@ -159,6 +177,10 @@ final class FastlyWriteCommandsTest extends TestCase
         yield 'two' => [
             new PurgeFastlyInput('abc', 'staging', key: 'k', all: true),
             ['purge' => 'one of --url, --key and --all, not more'],
+        ];
+        yield 'everything, softly' => [
+            new PurgeFastlyInput('abc', 'staging', all: true, soft: true),
+            ['soft' => 'not with --all: Fastly purges everything only hard'],
         ];
         yield 'a URL of another scheme' => [
             new PurgeFastlyInput('abc', 'staging', url: 'ftp://www.example.com/page'),

@@ -52,7 +52,7 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:tunnel:close` | tunnel | Closes one tunnel, or all of them |
 | `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`), or a diff between versions (`--diff`) |
 | `cloud:fastly:versions` | read | The Fastly service's latest versions: active, locked, updated, comment |
-| `cloud:fastly:purge` | write | Purges one URL (`--url`, only on one of the service's domains; it runs through the service's VCL, which may refuse it), one surrogate key (`--key`), or everything (`--all`): a hard purge |
+| `cloud:fastly:purge` | write | Purges one URL (`--url`, only on one of the service's domains; it runs through the service's VCL, which may refuse it), one surrogate key (`--key`), or everything (`--all`): a hard purge; `--soft` marks a URL's or key's objects stale instead, as the Magento admin's soft purge does |
 | `cloud:fastly:acl:list` | read | The active version's edge ACLs with how many entries each has, one ACL's entries (`<acl>`), or the entries holding an IP and whether each ACL matches it (`--ip`, ranges and negated entries included) |
 | `cloud:fastly:acl:add` | write | Adds an IP or range to an edge ACL (`--comment` kept with it), live at once without a new version; nothing when it is already there; a warning when the VCL never checks that ACL |
 | `cloud:fastly:acl:remove` | write | Removes the entry of exactly that IP or range from an edge ACL, live at once |
