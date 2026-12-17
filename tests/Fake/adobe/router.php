@@ -83,12 +83,29 @@ $csv = static function (array $rows): string {
 
     return (string) stream_get_contents($stream);
 };
+$repeated = [];
+foreach ([60000, 50100, 80100] as $i => $duration) {
+    $repeated[] = $row(1797393600000 + $i * 1000, [
+        $details('menu', 500, $duration, "req-$i", $i === 1 ? 'origin' : null),
+        $graphQlError('Down'),
+        $graphQlError($fastlyPage),
+        $graphQlError(str_replace('123456789', '987654321', $fastlyPage)),
+    ], "repeat-$i", "$mesh?operationName=Menu", 'GET', 200);
+}
+$broken = $row(1797393660000, [], 'broken', $mesh, 'GET', 500);
+$broken[2] = '[';
 $files = [
     // the mesh logs each request twice
-    'one.csv' => $csv([$requests['early'], $requests['ok'], $requests['ok'], $requests['fastly'], $requests['fastly']]),
+    'one.csv' => $csv([$requests['early'], $requests['ok'], $requests['ok'], $requests['fastly'], $requests['fastly'], ...$repeated, $broken]),
     'two.csv' => $csv([$requests['unauthorized'], $requests['limited'], $requests['unauthorized'], $requests['options'], $requests['limited'], $requests['options']]),
 ];
 
+if ($path === '/long') {
+    return $answer(500, '  ' . str_repeat('x', 220));
+}
+if ($path === '/forbidden') {
+    return $answer(403, ['message' => '', 'reason' => 'Denied']);
+}
 if (preg_match('#^/files/([a-z]+\.csv)$#', $path, $file) === 1) {
     if ($header('authorization') !== '') {
         return $answer(400, 'Only one auth mechanism allowed');
@@ -114,7 +131,7 @@ if (str_starts_with($path, '/console/')) {
     }
     $console = [
         '/console/organizations' => [
-            ['id' => '222222', 'code' => 'DEF456@AdobeOrg', 'name' => 'Other Org', 'type' => 'entp'],
+            null, [], ['id' => 222222, 'code' => 'DEF456@AdobeOrg', 'name' => 'Other Org', 'type' => 'entp'],
             ['id' => '111111', 'code' => 'ABC123@AdobeOrg', 'name' => 'Made Up Org', 'type' => 'entp'],
         ],
         '/console/organizations/111111/projects' => [
@@ -149,6 +166,12 @@ if (preg_match('#^' . preg_quote($workspace, '#') . '(\d+)/mesh$#', $path, $aske
     if ($asked[1] === '2004') {
         return $answer(500, ['statusCode' => 500, 'message' => 'Internal error. RequestId: made-up']);
     }
+    if ($asked[1] === '2002' && $header('workspacename') !== 'Stage') {
+        return $answer(400, ['message' => 'Wrong workspace']);
+    }
+    if ($asked[1] === '2006') {
+        return $answer(200, ['meshId' => '']);
+    }
     if ($header('workspacename') === '') {
         return $answer(400, ['statusCode' => 400, 'message' => 'workspaceName header is required']);
     }
@@ -162,6 +185,19 @@ if (preg_match('#^' . preg_quote($workspace, '#') . '(\d+)/meshes/([a-z-]+)/logs
     return $answer(404, ['statusCode' => 404, 'message' => "Not found: $path"]);
 }
 $what = $asked[3] ?? '';
+if ($asked[2] === 'mesh-production' && $what === 'list') {
+    return $answer(200, [[], ['rayId' => 'partial'], ['rayId' => 'full', 'timestamp' => '123', 'responseStatus' => '201']]);
+}
+if ($asked[2] === 'mesh-production' && $what === '') {
+    return $answer(200, ['presignedUrls' => [[], ['url' => 'one'], ['url' => 'two', 'key' => 'file', 'size' => '45']]]);
+}
+if ($what === 'success' || $what === 'mixed') {
+    $calls = [$details('menu', 200, 15, 'req-ok', 'origin')];
+    if ($what === 'mixed') {
+        $calls[] = $details('login', 400, 16, 'req-bad', 'origin');
+    }
+    return $answer(200, ['rayId' => 'original', 'logs' => $py($calls)]);
+}
 if ($what === 'list') {
     return $answer(200, [
         ['rayId' => 'aaaa000000000001', 'timestamp' => 1797400000000, 'responseStatus' => 200, 'level' => 'debug'],

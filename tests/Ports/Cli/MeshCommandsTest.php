@@ -54,6 +54,71 @@ final class MeshCommandsTest extends TestCase
         unset($_ENV['FAKE_AIO'], $_ENV['FAKE_AIO_SELECTION']);
     }
 
+    public function testTheSelectionSuppliesEachMissingPart(): void
+    {
+        $expected = $this->recent(new ShowRecentInput());
+        foreach (
+            [
+            new ShowRecentInput(' ', 'AppBuilder', 'Stage'),
+            new ShowRecentInput(' Made UP ', null, 'Stage'),
+            new ShowRecentInput('111111', '1001'),
+            ] as $input
+        ) {
+            self::assertEquals($expected, $this->recent($input));
+        }
+    }
+
+    public function testExplicitNamesOverrideSettings(): void
+    {
+        $aio = new Aio(Folders::fake('aio'));
+        $targets = new Targets($aio, new ConsoleApi(new AdobeApi(), $this->url('console')), 'Other Org');
+        $api = new MeshApi(new AdobeApi(), $this->url('api-admin'));
+        $access = new MeshAccess($aio, $targets, $api, 'Menu API');
+        $input = new ShowRecentInput('111111', '1001', '2002');
+        self::assertEquals($this->recent($input), $this->recent($input, [MeshAccess::class => $access]));
+    }
+
+    public function testOneSuccessfulCallAndAMixOfCalls(): void
+    {
+        $one = $this->outcome($this->request(new ShowRequestInput(' success ')));
+        self::assertStringStartsWith('Request original ', $one->messages[0]->lines[0]);
+        self::assertSame('Its one call to a source succeeded.', $one->messages[0]->lines[1]);
+        $mixed = $this->outcome($this->request(new ShowRequestInput('mixed')));
+        self::assertSame([400, 200], array_column($mixed->table->rows ?? [], 1));
+    }
+
+    public function testRepeatedFailuresAndTheExclusiveEndOfTheWindow(): void
+    {
+        $from = '2026-12-16 04:00';
+        $to = '2026-12-16 04:01';
+        $group = $this->outcome($this->logs(new ShowMeshLogsInput($from, $to)));
+        self::assertSame([
+            [3, 'Commerce.menu', 500, '50.1–80.1', 2, "$from:00", "$from:02", 'repeat-0', 'req-0'],
+        ], $group->table?->rows);
+        self::assertSame('Errors: Down ×3, 503 backend read error (HTML) ×3.', $group->messages[0]->lines[2]);
+        self::assertSame('Operations of the failed requests: Menu ×3.', $group->messages[0]->lines[3]);
+
+        $rows = $this->outcome($this->logs(new ShowMeshLogsInput($from, $to, true)));
+        self::assertSame(
+            ['Down; 503 backend read error (HTML)', 'cache-xyz-made0000001-XYZ', '123456789'],
+            array_slice($rows->table?->rows[0] ?? [], 9),
+        );
+        self::assertCount(5, $rows->messages[0]->lines);
+    }
+
+    public function testUnreadableAndEmptyWindows(): void
+    {
+        $one = $this->outcome($this->logs(new ShowMeshLogsInput('2026-12-16 04:01', '2026-12-16 04:02')));
+        self::assertStringEndsWith('1 request, 1 failed.', $one->messages[0]->lines[0]);
+        self::assertSame(
+            "1 requests' logs could not be read as the mesh writes them: what they say may be missing here.",
+            $one->messages[1]->lines[0],
+        );
+        $empty = $this->outcome($this->logs(new ShowMeshLogsInput('2026-12-16 04:02', '2026-12-16 04:03')));
+        self::assertStringEndsWith('no requests logged.', $empty->messages[0]->lines[0]);
+        self::assertCount(2, $empty->messages[0]->lines);
+    }
+
     public function testTheRecentRequestsAreListedNewestFirst(): void
     {
         self::assertEquals(
@@ -93,7 +158,8 @@ final class MeshCommandsTest extends TestCase
         $api = new MeshApi(new AdobeApi(), $this->url('api-admin'));
         $targets = new Targets($aio, $console, 'Made Up Org');
 
-        $outcome = Run::command(ShowRecentCommand::class, new ShowRecentInput(workspace: 'stage'), $this->home, [
+        $input = new ShowRecentInput(project: ' ', workspace: 'stage');
+        $outcome = Run::command(ShowRecentCommand::class, $input, $this->home, [
             ...$this->apis(),
             Targets::class => $targets,
             MeshAccess::class => new MeshAccess($aio, $targets, $api, 'Made Up API Mesh'),
@@ -342,6 +408,9 @@ final class MeshCommandsTest extends TestCase
     /** @return iterable<string, array{ShowMeshLogsInput, array<string, string>}> */
     public static function badTimes(): iterable
     {
+        yield 'bad end' => [new ShowMeshLogsInput(until: 'later'), [
+            'until' => 'a time, UTC (2026-12-14 08:00) or how long ago (90m, 2h, 1d)',
+        ]];
         yield 'no time' => [new ShowMeshLogsInput(since: 'yesterday', until: 'later'), [
             'since' => 'a time, UTC (2026-12-14 08:00) or how long ago (90m, 2h, 1d)',
             'until' => 'a time, UTC (2026-12-14 08:00) or how long ago (90m, 2h, 1d)',

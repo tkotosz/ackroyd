@@ -81,7 +81,7 @@ final readonly class MeshRequest
 
     /**
      * Whether it may have failed, from what is cheap to see: a 4xx or 5xx, an outcome not `ok`,
-     * an error or exception in its log, or a source call answered with a 4xx or 5xx. Only such
+     * an error or exception in its log, or a source call without an answer or with a 4xx or 5xx. Only such
      * requests' logs are read.
      */
     #[NoThrow]
@@ -94,7 +94,7 @@ final readonly class MeshRequest
             // a source's status in an `HTTP Details` entry (JSON in the log; its quotes escaped when
             // the log's string is in double quotes)
             // @phpstan-ignore theCodingMachineSafe.function
-            || preg_match('/\\\\?"status\\\\?": ?[45]\d\d\b/', $this->logs) === 1;
+            || preg_match('/\\\\?"status\\\\?": ?(?:[45]\d\d|null)\b/', $this->logs) === 1;
     }
 
     public function log(): RequestLog

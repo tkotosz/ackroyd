@@ -28,6 +28,12 @@ final class PythonLiteralTest extends TestCase
         yield 'a string\'s escaped single quote and backslash' => ["'it\\'s a \\\\ path'", 'it\'s a \\ path'];
         yield 'characters as they are, and escaped' => ["'💥 caf\\xe9 \\u00e9 \\U0001f578'", '💥 café é 🕸'];
         yield 'tabs, returns, octal and a backslash escaping nothing' => ["'a\\tb\\rc\\0d\\101\\q'", "a\tb\rc\0dA\\q"];
+        yield 'UTF-8 boundaries and mixed bits' => [
+            "'\\x80\\u07ff\\u0800\\u20ac\\uffff\\U00010000\\U0010ffff'",
+            "\u{80}\u{7ff}\u{800}€\u{ffff}\u{10000}\u{10ffff}",
+        ];
+        yield 'three octal digits only' => ["'\\1012'", 'A2'];
+        yield 'whole float and adjacent numeric text' => ['[2., 1, 2]', [2.0, 1, 2]];
         yield 'numbers' => ['[0, -12, 3.5, 1e3, -2.5E-1, +7]', [0, -12, 3.5, 1000.0, -0.25, 7]];
         yield 'words' => ['[True, False, None]', [true, false, null]];
         yield 'a tuple' => ["('a', 1)", ['a', 1]];
@@ -44,6 +50,7 @@ final class PythonLiteralTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function notLiterals(): iterable
     {
+        yield 'incomplete exponent' => ['1e+'];
         yield 'nothing' => [''];
         yield 'an unclosed list' => ['[1, 2'];
         yield 'an unclosed string' => ["'abc"];

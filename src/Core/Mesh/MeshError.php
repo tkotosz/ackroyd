@@ -50,7 +50,7 @@ final readonly class MeshError
         $message = trim(preg_replace('/\s+/', ' ', str_replace(['\n', '\"'], [' ', '"'], (string) $message)));
         // cut at a character, not inside one (a message that is not UTF-8 is cut at a byte)
         // @phpstan-ignore theCodingMachineSafe.function
-        $cut = preg_match('/^.{' . self::LONGEST . '}/su', $message, $first) === 1
+        $cut = preg_match('/^.{0,' . self::LONGEST . '}/su', $message, $first) === 1
             ? $first[0]
             : substr($message, 0, self::LONGEST);
 

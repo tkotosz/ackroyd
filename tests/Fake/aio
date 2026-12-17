@@ -17,9 +17,18 @@ $inAnHour = (int) (microtime(true) * 1000) + 3_600_000;
 $anHourAgo = (int) (microtime(true) * 1000) - 3_600_000;
 
 if ($args === ['config', 'get', 'ims.contexts.cli', '--json']) {
+    if ($login === 'denied') {
+        exit(126);
+    }
+    if ($login === 'failure') {
+        fwrite(STDERR, "first\nsecond\nthird\nfourth\nfifth\nlast\n");
+        exit(2);
+    }
     $token = static fn (string $token, int $expiry): array => ['token' => $token, 'expiry' => $expiry];
     echo match ($login) {
-        'never' => '',
+        'never' => " \n",
+        'missing' => '{}',
+        'empty' => '{"access_token":{"token":""}}',
         'garbled' => "not json\n",
         default => json_encode([
             'cli.bare-output' => true,
@@ -40,12 +49,20 @@ if ($args === ['login', '--bare', '--no-open']) {
         fwrite(STDERR, " ›   Error: Cannot get token for context 'cli': the refresh token was refused\n");
         exit(1);
     }
-    echo "made-up-token\n";
+    if ($login === 'silent') {
+        exit(1);
+    }
+    echo match ($login) {
+        'emptyRefresh' => " \n",
+        'invalidRefresh' => "no token\n",
+        default => "\nnotice\n made-up-token \n",
+    };
     exit(0);
 }
 if ($args === ['config', 'get', 'console', '--json']) {
     echo match ($selection) {
-        'none' => '',
+        'none' => " \n",
+        'numeric' => '{"org":{"id":123},"project":{"id":""}}',
         'menu' => json_encode([
             'org' => ['id' => '111111', 'name' => 'Made Up Org', 'code' => 'ABC123@AdobeOrg'],
             'project' => ['id' => '1002', 'name' => 'MenuApi', 'title' => 'Menu API'],

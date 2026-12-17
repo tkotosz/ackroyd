@@ -20,6 +20,42 @@ use function Safe\file_get_contents;
  */
 final class MeshRequestTest extends TestCase
 {
+    public function testMissingFieldsAndNumericStringsInBothLogFormats(): void
+    {
+        self::assertEquals(
+            new MeshRequest('', 0, '', '', null, '', '', '', ''),
+            MeshRequest::fromRow(array_fill(0, 10, null)),
+        );
+        self::assertSame(0, MeshRequest::fromApi([])->timeMs);
+        $request = MeshRequest::fromApi(['responseStatus' => '400', 'eventTimestampMs' => '123']);
+        self::assertSame(123, $request->timeMs);
+        self::assertTrue($request->mayHaveFailed());
+        self::assertSame('field', MeshRequest::fromApi(['url' => '/?query={field+query+Other}'])->operation());
+    }
+
+    public function testMultipleFailedCallsAndIncompleteDetails(): void
+    {
+        $logs = <<<'LOG'
+        [None, {}, {'Message': ['HTTP Details']},
+         {'Message': [None, '\x1b[31m HTTP Details', '[null, {"response":{"status":400}}, {}]']}]
+        LOG;
+        $log = RequestLog::read($logs, "['  ']");
+        self::assertSame([], $log->errors);
+        self::assertCount(2, $log->failedCalls());
+        self::assertSame(400, $log->failedCalls()[0]->status);
+        self::assertNull($log->failedCalls()[1]->status);
+    }
+
+    public function testShortErrorsKeepOnlyTheFirstLineAndCutAtACharacter(): void
+    {
+        self::assertSame('Down (HTML)', MeshError::from('<TITLE>Down</TITLE>')->message);
+        self::assertSame('<title></title>', MeshError::from('<title></title>')->message);
+        self::assertSame('bad', MeshError::from("GraphQLError: \nbad  \ntrace")->message);
+        $prefix = str_repeat('é', 139);
+        self::assertSame($prefix . '…', MeshError::from($prefix . ' extra')->message);
+        self::assertSame($prefix, MeshError::from($prefix)->message);
+    }
+
     public function testTheCallsAreReadEachOnceTheirTimeFromTheirTimestampsWhenNotGiven(): void
     {
         $log = RequestLog::read(self::logs(), '[]');
