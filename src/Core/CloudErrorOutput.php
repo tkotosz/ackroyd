@@ -12,7 +12,8 @@ use Tkotosz\NoThrow\NoThrow;
  * `CloudProblem`), and its message without what suits only its own command line: its usage, its
  * "for more information" line, the exception's class, and the commands it advises (`magento-cloud
  * set-remote`, which would link the folder's Git repository to the project, and the like). Error
- * output that is no message of its own (an SSH failure, a remote command's) keeps its last lines.
+ * output that is no message of its own (an SSH failure, a remote command's) keeps its last lines,
+ * and is never read for why.
  */
 final readonly class CloudErrorOutput
 {
@@ -32,11 +33,18 @@ final readonly class CloudErrorOutput
         'Specified environment not found' => CloudProblem::EnvironmentNotFound,
     ];
 
+    /** Why, read only in magento-cloud's own error (from its exception's line on): never in a remote command's. */
     #[NoThrow]
     public static function problem(string $output): CloudProblem
     {
+        $lines = self::lines($output);
+        $exception = self::exceptionAt($lines);
+        if ($exception === null) {
+            return CloudProblem::Other;
+        }
+        $error = implode("\n", array_slice($lines, $exception));
         foreach (self::PROBLEMS as $said => $problem) {
-            if (str_contains($output, $said)) {
+            if (str_contains($error, $said)) {
                 return $problem;
             }
         }
@@ -47,17 +55,8 @@ final readonly class CloudErrorOutput
     #[NoThrow]
     public static function message(string $output): string
     {
-        $lines = array_values(array_filter(
-            array_map(trim(...), explode("\n", str_replace("\r", '', $output))),
-            static fn (string $line): bool => $line !== '',
-        ));
-        $exception = null;
-        foreach ($lines as $at => $line) {
-            if (self::exceptionClass($line)) {
-                $exception = $at;
-                break;
-            }
-        }
+        $lines = self::lines($output);
+        $exception = self::exceptionAt($lines);
         if ($exception === null) {
             return implode("\n", array_slice($lines, -self::LAST_LINES));
         }
@@ -74,11 +73,33 @@ final readonly class CloudErrorOutput
         return implode("\n", array_slice($message, 0, self::MESSAGE_LINES));
     }
 
-    /** `[RootNotFoundException]`, `[Symfony\Component\Console\Exception\RuntimeException]` */
+    /** @return list<string> its lines, trimmed, without the empty ones */
     #[NoThrow]
-    private static function exceptionClass(string $line): bool
+    private static function lines(string $output): array
     {
-        return strlen($line) > 2 && $line[0] === '[' && str_ends_with($line, ']') && !str_contains($line, ' ');
+        return array_values(array_filter(
+            array_map(trim(...), explode("\n", str_replace("\r", '', $output))),
+            static fn (string $line): bool => $line !== '',
+        ));
+    }
+
+    /**
+     * Where magento-cloud's own error starts: its exception's line (`[RootNotFoundException]`,
+     * `[Symfony\Component\Console\Exception\RuntimeException]`); null when there is none, as in
+     * a remote command's error output (a `[2026-12-17T10:00:00]` log line is no exception).
+     *
+     * @param list<string> $lines
+     */
+    #[NoThrow]
+    private static function exceptionAt(array $lines): ?int
+    {
+        foreach ($lines as $at => $line) {
+            if ($line[0] === '[' && str_ends_with($line, 'Exception]') && !str_contains($line, ' ')) {
+                return $at;
+            }
+        }
+
+        return null;
     }
 
     /** A command it advises, or the line leading to one (`To set the project …, run:`). */

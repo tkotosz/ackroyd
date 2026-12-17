@@ -41,7 +41,28 @@ final class CloudErrorOutputTest extends TestCase
         self::assertSame('It went wrong.', CloudErrorOutput::message($output));
         self::assertSame(
             CloudProblem::NotLoggedIn,
-            CloudErrorOutput::problem("The SSO session has expired. Log in again.\n"),
+            CloudErrorOutput::problem("\n  [LoginRequiredException]\n  The SSO session has expired. Log in again.\n"),
         );
+    }
+
+    public function testARemoteCommandsErrorOutputIsNeverReadAsMagentoClouds(): void
+    {
+        $output = "[2026-12-17T10:00:00] app.ERROR: Authentication is required\n"
+            . "Specified project not found: shop\nPHP Fatal error: made up\n";
+
+        self::assertSame(CloudProblem::Other, CloudErrorOutput::problem($output));
+        self::assertSame(
+            "[2026-12-17T10:00:00] app.ERROR: Authentication is required\n"
+            . "Specified project not found: shop\nPHP Fatal error: made up",
+            CloudErrorOutput::message($output),
+        );
+    }
+
+    public function testALogLinesTimeIsNoExceptionLine(): void
+    {
+        $output = "first\n[2026-12-17T10:00:00]\nmade up error\n";
+
+        self::assertSame("first\n[2026-12-17T10:00:00]\nmade up error", CloudErrorOutput::message($output));
+        self::assertSame(CloudProblem::Other, CloudErrorOutput::problem($output));
     }
 }
