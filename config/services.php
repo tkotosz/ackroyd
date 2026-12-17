@@ -18,6 +18,8 @@ use Ackroyd\Core\MagentoCloud;
 use Ackroyd\Core\Policy;
 use Ackroyd\Core\Tunnels;
 use Ackroyd\SelfUpdate\Releases;
+use Ackroyd\SelfUpdate\Swap;
+use Ackroyd\SelfUpdate\SwapAtExit;
 use Ackroyd\SelfUpdate\ThisPhar;
 use Tkotosz\Container\Container;
 use Turnout\Console\Commands;
@@ -95,6 +97,8 @@ return [
     // the phar running, which self-update replaces (none from a checkout), and where it reads the
     // latest release (the tests serve their own)
     ThisPhar::class => static fn (): ThisPhar => ThisPhar::running(),
+    // the phar running is swapped for the new one when the run ends (SwapAtExit says why)
+    Swap::class => SwapAtExit::class,
     Releases::class => static fn (Container $c): Releases => new Releases(
         $c->get(Environment::class)->variable('ACKROYD_RELEASES_URL', Releases::LATEST) ?? Releases::LATEST,
     ),

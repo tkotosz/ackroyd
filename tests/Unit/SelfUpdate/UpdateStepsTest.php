@@ -15,6 +15,8 @@ use Ackroyd\SelfUpdate\Release;
 use Ackroyd\SelfUpdate\Releases;
 use Ackroyd\SelfUpdate\Replace;
 use Ackroyd\SelfUpdate\SelfUpdateInput;
+use Ackroyd\SelfUpdate\Swap;
+use Ackroyd\SelfUpdate\SwapNow;
 use Ackroyd\SelfUpdate\ThisPhar;
 use Ackroyd\SelfUpdate\Update;
 use Ackroyd\SelfUpdate\Updated;
@@ -64,6 +66,7 @@ final class UpdateStepsTest extends TestCase
         yield 'an older release' => ['1.3.0', '1.2.0', false, AlreadyLatest::class];
         yield 'a development build' => ['dev', '1.2.0', false, DevelopmentBuild::class];
         yield 'a commit' => ['1a2b3c4', '1.2.0', false, DevelopmentBuild::class];
+        yield 'commits after a release' => ['1.2.0-3-g1a2b3c4', '1.3.0', false, DevelopmentBuild::class];
         yield 'a version inside another name' => ['build-1.2.0', '1.3.0', false, DevelopmentBuild::class];
         yield 'the same, forced' => ['1.2.0', '1.2.0', true, Update::class];
         yield 'a development build, forced' => ['dev', '1.2.0', true, Update::class];
@@ -113,7 +116,7 @@ final class UpdateStepsTest extends TestCase
         self::assertSame("$this->folder/bin", dirname($downloaded->file));
         self::assertMatchesRegularExpression('/^\.ackroyd-[0-9a-f]{12}\.phar$/', basename($downloaded->file));
         self::assertSame($downloaded, new Verify(new Releases())($downloaded));
-        $updated = new Replace()($downloaded);
+        $updated = new Replace(new SwapNow())($downloaded);
 
         self::assertEquals(new Updated($this->installed, '1.2.0', '1.3.0'), $updated);
         self::assertFileEquals("$this->folder/release/ackroyd.phar", $this->installed);
@@ -215,9 +218,39 @@ final class UpdateStepsTest extends TestCase
 
         self::assertEquals(
             new UpdateFailed("can't replace $this->installed: it is not there any more"),
-            new Replace()($downloaded),
+            new Replace(new SwapNow())($downloaded),
         );
         self::assertSame([], Folders::names("$this->folder/bin"));
+    }
+
+    public function testAPharInAFolderItCantWriteIsNotReplaced(): void
+    {
+        $update = $this->update(ReleaseFiles::make("$this->folder/release", '1.3.0'));
+        // the download kept apart: in a folder that can't be written, it could not be removed
+        copy("$this->folder/release/ackroyd.phar", "$this->folder/release/.ackroyd-download.phar");
+        $downloaded = new Downloaded($update, "$this->folder/release/.ackroyd-download.phar");
+        $swap = new class implements Swap {
+            public bool $asked = false;
+
+            public function swap(string $download, string $phar): void
+            {
+                $this->asked = true;
+            }
+        };
+        chmod("$this->folder/bin", 0o555);
+        try {
+            $failed = new Replace($swap)($downloaded);
+        } finally {
+            chmod("$this->folder/bin", 0o755);
+        }
+
+        self::assertEquals(
+            new UpdateFailed("can't replace $this->installed: its folder is not writable"),
+            $failed,
+        );
+        self::assertFalse($swap->asked);
+        self::assertFileDoesNotExist("$this->folder/release/.ackroyd-download.phar");
+        self::assertSame(['ackroyd'], Folders::names("$this->folder/bin"));
     }
 
     private function update(Release $release): Update
