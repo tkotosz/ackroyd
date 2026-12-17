@@ -98,7 +98,7 @@ final class Journeys
 
         Assert::assertSame(ExitCode::CLOUD_FAILED, $ran->code);
         Assert::assertStringContainsString('Specified project not found: missing', $ran->errors);
-        Assert::assertSame(Outcome::INVALID, $tool->run(['appbuilder:logs', '--grep', 'menu('])->code);
+        Assert::assertSame(Outcome::INVALID, $tool->run(['appbuilder:logs', '--grep', 'shop('])->code);
         Assert::assertSame(ExitCode::STATEMENT_REFUSED, $tool->run(['cloud:db:query', 'DROP TABLE x'])->code);
     }
 

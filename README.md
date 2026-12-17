@@ -111,8 +111,8 @@ Ackroyd uses the selection shown by `aio where`.
 
 ```sh
 ackroyd mesh:logs --project 'API Mesh' -w stage --since 2h --requests --format csv
-ackroyd appbuilder:logs --project 'Menu API' -w Development --errors --since 2h
-ackroyd appbuilder:logs --project 'Menu API' -w Development --grep 'timeout|failed'
+ackroyd appbuilder:logs --project 'Shop API' -w Development --errors --since 2h
+ackroyd appbuilder:logs --project 'Shop API' -w Development --grep 'timeout|failed'
 ```
 
 Mesh logs are sampled. The most recent minute is unavailable, and a missing RayID does not

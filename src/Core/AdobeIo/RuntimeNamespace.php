@@ -22,7 +22,7 @@ final readonly class RuntimeNamespace
     ) {
     }
 
-    /** `project Menu API (MenuApi), workspace Stage (namespace 1234-menuapi-stage)` */
+    /** `project Shop API (ShopApi), workspace Stage (namespace 1234-shopapi-stage)` */
     #[NoThrow]
     public function label(): string
     {

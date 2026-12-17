@@ -41,8 +41,8 @@ final class ReadActivationsTest extends TestCase
     public function testTheTableNeedsOnlyTheFailedOnesErrors(): void
     {
         [$progress, $read] = $this->read(false, [
-            new Activation('ok-0', 'menu/get-menus', 1797400000000, 100, 0),
-            new Activation('app-error', 'menu/menu-data', 1797399969999, 40, 1),
+            new Activation('ok-0', 'shop/get-shops', 1797400000000, 100, 0),
+            new Activation('app-error', 'shop/shop-data', 1797399969999, 40, 1),
             new Activation('internal-error', 'cron/cleanup', 1797310000000, 0, 3),
         ]);
 
@@ -51,13 +51,13 @@ final class ReadActivationsTest extends TestCase
             new Progress(1, 2, ReadActivations::PROGRESS),
             new Progress(2, 2, ReadActivations::PROGRESS),
         ], $progress);
-        self::assertSame(['app-error' => 'Menu not found'], $read->errors);
+        self::assertSame(['app-error' => 'Shop not found'], $read->errors);
         self::assertSame([], $read->logs);
     }
 
     public function testNothingToReadDrawsNoProgress(): void
     {
-        [$progress, $read] = $this->read(false, [new Activation('ok-0', 'menu/get-menus', 1797400000000, 100, 0)]);
+        [$progress, $read] = $this->read(false, [new Activation('ok-0', 'shop/get-shops', 1797400000000, 100, 0)]);
 
         self::assertSame([], $progress);
         self::assertSame([], $read->errors);
@@ -66,15 +66,15 @@ final class ReadActivationsTest extends TestCase
     public function testTheLogLinesOfEveryOne(): void
     {
         [$progress, $read] = $this->read(true, [
-            new Activation('ok-0', 'menu/get-menus', 1797400000000, 100, 0),
-            new Activation('developer-error', 'menu/menu-copy', 1797397000000, 60000, 2),
+            new Activation('ok-0', 'shop/get-shops', 1797400000000, 100, 0),
+            new Activation('developer-error', 'shop/shop-copy', 1797397000000, 60000, 2),
         ]);
 
         self::assertCount(3, $progress);
         self::assertSame(['ok-0', 'developer-error'], array_keys($read->logs));
         self::assertSame([], $read->logs['developer-error']);
         self::assertSame(
-            ['developer-error' => '{"message":"menu/menu-copy exceeded its time limit of 60000 ms."}'],
+            ['developer-error' => '{"message":"shop/shop-copy exceeded its time limit of 60000 ms."}'],
             $read->errors,
         );
     }

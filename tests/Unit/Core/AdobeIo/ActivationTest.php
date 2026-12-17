@@ -15,18 +15,18 @@ final class ActivationTest extends TestCase
     public static function listed(): iterable
     {
         yield 'none' => ['an activation', null];
-        yield 'no id' => [['name' => 'get-menus'], null];
+        yield 'no id' => [['name' => 'get-shops'], null];
         yield 'only an id' => [['activationId' => 'a1'], new Activation('a1', '', 0, null, 0)];
         yield 'its path from its annotation' => [
             [
-                'activationId' => 'a1', 'name' => 'get-menus', 'start' => 1797400000000, 'duration' => 120,
+                'activationId' => 'a1', 'name' => 'get-shops', 'start' => 1797400000000, 'duration' => 120,
                 'statusCode' => 2, 'annotations' => [
                     'kind',
-                    ['key' => 'path-like', 'value' => 'made-up-ns/other/get-menus'],
-                    ['key' => 'path', 'value' => 'made-up-ns/menu/get-menus'],
+                    ['key' => 'path-like', 'value' => 'made-up-ns/other/get-shops'],
+                    ['key' => 'path', 'value' => 'made-up-ns/shop/get-shops'],
                 ],
             ],
-            new Activation('a1', 'menu/get-menus', 1797400000000, 120, 2),
+            new Activation('a1', 'shop/get-shops', 1797400000000, 120, 2),
         ];
         yield 'its name, without a path' => [
             ['activationId' => 'a1', 'name' => 'hello', 'annotations' => [['key' => 'path', 'value' => 'hello']]],

@@ -73,7 +73,7 @@ final class MeshCommandsTest extends TestCase
         $aio = new Aio(Folders::fake('aio'));
         $targets = new Targets($aio, new ConsoleApi(new AdobeApi(), $this->url('console')), 'Other Org');
         $api = new MeshApi(new AdobeApi(), $this->url('api-admin'));
-        $access = new MeshAccess($aio, $targets, $api, 'Menu API');
+        $access = new MeshAccess($aio, $targets, $api, 'Shop API');
         $input = new ShowRecentInput('111111', '1001', '2002');
         self::assertEquals($this->recent($input), $this->recent($input, [MeshAccess::class => $access]));
     }
@@ -93,10 +93,10 @@ final class MeshCommandsTest extends TestCase
         $to = '2026-12-16 04:01';
         $group = $this->outcome($this->logs(new ShowMeshLogsInput($from, $to)));
         self::assertSame([
-            [3, 'Commerce.menu', 500, '50.1–80.1', 2, "$from:00", "$from:02", 'repeat-0', 'req-0'],
+            [3, 'Commerce.shop', 500, '50.1–80.1', 2, "$from:00", "$from:02", 'repeat-0', 'req-0'],
         ], $group->table?->rows);
         self::assertSame('Errors: Down ×3, 503 backend read error (HTML) ×3.', $group->messages[0]->lines[2]);
-        self::assertSame('Operations of the failed requests: Menu ×3.', $group->messages[0]->lines[3]);
+        self::assertSame('Operations of the failed requests: Shop ×3.', $group->messages[0]->lines[3]);
 
         $rows = $this->outcome($this->logs(new ShowMeshLogsInput($from, $to, true)));
         self::assertSame(
@@ -179,7 +179,7 @@ final class MeshCommandsTest extends TestCase
         yield 'no project' => [new ShowRecentInput('Other Org'), null, [
             'project' => 'name one with --project or ACKROYD_ADOBE_PROJECT (aio has none selected there)',
         ]];
-        yield 'no workspace, aio\'s being another project\'s' => [new ShowRecentInput(project: 'AppBuilder'), 'menu', [
+        yield 'no workspace, aio\'s being another project\'s' => [new ShowRecentInput(project: 'AppBuilder'), 'shop', [
             'workspace' => 'name one with --workspace (-w) (aio has none selected there): Broken, Gone, NoMesh, '
                 . 'Production, Stage',
         ]];
@@ -208,11 +208,11 @@ final class MeshCommandsTest extends TestCase
         ]];
         yield 'a project' => [new ShowRecentInput(project: 'Storefront'), [
             'No project "Storefront" in organization Made Up Org.',
-            'There are: Made Up API Mesh (AppBuilder), Menu API (MenuApi), Menu Management (MenuManagement).',
+            'There are: Made Up API Mesh (AppBuilder), Shop API (ShopApi), Shop Management (ShopManagement).',
         ]];
-        yield 'a project several match' => [new ShowRecentInput(project: 'menu'), [
-            '"menu" matches several of the projects in organization Made Up Org: Menu API (MenuApi), '
-            . 'Menu Management (MenuManagement).',
+        yield 'a project several match' => [new ShowRecentInput(project: 'shop'), [
+            '"shop" matches several of the projects in organization Made Up Org: Shop API (ShopApi), '
+            . 'Shop Management (ShopManagement).',
             'Name one of them (by its name, title or id).',
         ]];
         yield 'a workspace' => [new ShowRecentInput(workspace: 'qa'), [
