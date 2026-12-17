@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ackroyd\Tests\Unit\Cloud\Fastly;
+namespace Ackroyd\Tests\Unit\Core;
 
-use Ackroyd\Cloud\Fastly\AclList\AclEntry;
+use Ackroyd\Core\Fastly\AclEntry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

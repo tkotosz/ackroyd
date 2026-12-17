@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Fastly\AclList;
 
+use Ackroyd\Core\Fastly\Acl;
 use Tkotosz\NoThrow\NoThrow;
 
 /** The ACLs to read, by name: every ACL of the active version, or the one named. */
