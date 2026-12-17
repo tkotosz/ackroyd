@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ackroyd\Cloud\Logs;
 
+use Ackroyd\Core\Since;
 use Ackroyd\Core\Target;
 use Tkotosz\NoThrow\NoThrow;
 

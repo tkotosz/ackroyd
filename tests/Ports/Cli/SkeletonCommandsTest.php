@@ -15,8 +15,6 @@ use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyInput;
 use Ackroyd\Core\NotPortedYet;
 use Ackroyd\Core\Sql\Statement;
 use Ackroyd\Core\Sql\Statements;
-use Ackroyd\Mesh\Logs\ShowMeshLogsCommand;
-use Ackroyd\Mesh\Logs\ShowMeshLogsInput;
 use Ackroyd\Tests\Folders;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -50,7 +48,6 @@ final class SkeletonCommandsTest extends TestCase
             new RemoveAclEntryInput('allowlist', '192.0.2.1'),
             'ReadFastlyCredentials',
         ];
-        yield 'mesh:logs' => [ShowMeshLogsCommand::class, new ShowMeshLogsInput(ray: 'abc'), 'UseAioLogin'];
         yield 'appbuilder:logs' => [
             ShowActivationsCommand::class,
             new ShowActivationsInput(errors: true),

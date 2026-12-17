@@ -6,8 +6,8 @@ for them. An outbound proxy through an environment, RabbitMQ's admin page, Fastl
 its credentials, safe read-only database queries, logs from every node at once, and readable API
 Mesh and App Builder logs.
 
-Ackroyd builds on the official `magento-cloud` command line and borrows its login: it has none of
-its own, and never writes or prints a credential.
+Ackroyd builds on the official `magento-cloud` command line (and, for API Mesh, Adobe's `aio`) and
+borrows its login: it has none of its own, and never writes or prints a credential.
 
 > **Status:** not every command is ported yet. Those marked *not ported* in the table below are
 > named, with their options, and answer "not ported yet" (exit code 4).
@@ -20,6 +20,8 @@ trademarks of Adobe.
 
 - PHP 8.4 or newer, with the curl extension, on the command line.
 - `magento-cloud`, logged in (`magento-cloud auth:info`), and `ssh`.
+- For the `mesh:` commands: Adobe's `aio`, logged in (`aio login`). Its selection (`aio where`) is
+  only read, never changed.
 
 ## Install
 
@@ -59,7 +61,9 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log or several, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
 | `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them: size, last change, rotated files |
 | `cloud:logs:report` | read | An error report from whichever node has it: message, fields and trace |
-| `mesh:logs` | read | API Mesh requests (edge meshes) (*not ported*) |
+| `mesh:logs` | read | What failed in API Mesh over a time (`--since`, `--until`; the last 30 minutes when not given, any time of the last 30 days): the failed calls to the sources by call and status (time taken, 5xx without an answer from the origin, a RayID and `x-request-id`), the errors (a Fastly error page by its title, node and XID) and operations; `--requests` one row per failed call instead (with `--format csv` for a ticket). The log files are read in memory, never written |
+| `mesh:logs:request` | read | One API Mesh request by its RayID: its calls to the sources (status, time, `x-request-id`) and its errors |
+| `mesh:logs:recent` | read | API Mesh's recent requests: RayID, time, status, level |
 | `appbuilder:logs` | read | App Builder (I/O Runtime) activations (*not ported*) |
 | `self-update` | write | Replaces the phar with the latest release |
 
@@ -85,6 +89,11 @@ $ ackroyd cloud:proxy:run -p abcdefghijk12 -e staging -- curl -s https://api.ipi
 
 The egress IP is asked through the proxy from `ACKROYD_IP_CHECK_URL` (a page that answers with the
 caller's IP); when that fails, a warning says so and the proxy is used anyway.
+
+The `mesh:` commands take the workspace with `-w` (`-w production`, `-w stage`), the project
+holding the mesh with `--project` and the organization with `--org`: each by its name, title or id,
+or a part of a name only one of them holds (`--project 'api mesh'`). When not given: the settings
+`ACKROYD_ADOBE_PROJECT` and `ACKROYD_ADOBE_ORG`, else what `aio` has selected.
 
 Every command takes `--format text|csv|json`. With `csv` or `json` the standard output holds only
 the data and every message goes to the error output, so a program reads one and checks the other.
@@ -117,13 +126,14 @@ the data and every message goes to the error output, so a program reads one and 
 | 2 | Used wrongly: a missing argument, a value of the wrong type, a `--grep` the nodes can't compile |
 | 3 | Refused: `ACKROYD_ALLOW` leaves the kind out, or a production environment was not confirmed |
 | 4 | Not ported yet |
-| 5 | `magento-cloud` or `ssh` is not installed or not on the `PATH` |
+| 5 | `magento-cloud`, `ssh` or `aio` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment; every node of a `--follow` ended |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
-| 8 | Not found (a tunnel's id, an environment's RabbitMQ, Fastly or database, a Fastly version, subroutine or ACL, a log, an error report) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ, Fastly or database, a Fastly version, subroutine or ACL, a log, an error report; an Adobe organization, project or workspace, a workspace's mesh, a mesh request) |
 | 9 | The database statement breaks a rule of `cloud:db:query`, or the read-only transaction refused it |
 | 10 | `self-update` could not update the phar |
 | 11 | Fastly's API failed: the token rejected, no such version |
+| 12 | `aio` or Adobe's APIs failed: not logged in (or the login expired), the login refused, no answer |
 | 130 | Stopped with Ctrl+C |
 
 ## Database safety
@@ -171,6 +181,10 @@ All optional, read from the environment:
 | `ACKROYD_SSH` | The `ssh` to run; found on the `PATH` when unset |
 | `ACKROYD_IP_CHECK_URL` | The page asked for the egress IP through a proxy; `https://api.ipify.org` when unset |
 | `ACKROYD_BROWSER` | The program `--browser` opens a page with; `open` on macOS, `xdg-open` elsewhere, when unset |
+| `ACKROYD_AIO` | The `aio` to run (its folder is put first on the `PATH`, for the `node` nvm keeps there); found on the `PATH` when unset |
+| `ACKROYD_ADOBE_ORG` | The Adobe organization (name or id) when `--org` is not given; `aio`'s selected one when unset |
+| `ACKROYD_ADOBE_PROJECT` | The project holding the API Mesh (name, title or id) when `--project` is not given; `aio`'s selected one when unset |
+| `ACKROYD_MESH_API_KEY` | The API key API Mesh's admin API is called with; the one of `aio`'s API Mesh plugin when unset |
 
 Ackroyd writes only to its own folder (the tunnels it started, in `tunnels/`), to a folder you
 name with an option (`cloud:fastly:vcl --snippets <folder>`), and to the phar itself on

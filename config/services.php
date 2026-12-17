@@ -3,6 +3,12 @@
 declare(strict_types=1);
 
 use Ackroyd\Cli;
+use Ackroyd\Core\AdobeIo\AdobeApi;
+use Ackroyd\Core\AdobeIo\Aio;
+use Ackroyd\Core\AdobeIo\ConsoleApi;
+use Ackroyd\Core\AdobeIo\MeshAccess;
+use Ackroyd\Core\AdobeIo\MeshApi;
+use Ackroyd\Core\AdobeIo\Targets;
 use Ackroyd\Core\Browser;
 use Ackroyd\Core\EgressIp;
 use Ackroyd\Core\Fastly\FastlyApi;
@@ -51,6 +57,33 @@ return [
     // Fastly's API (the tests serve their own)
     FastlyApi::class => static fn (Container $c): FastlyApi => new FastlyApi(
         $c->get(Environment::class)->variable('ACKROYD_FASTLY_API', FastlyApi::URL) ?? FastlyApi::URL,
+    ),
+
+    // Adobe's `aio` (its login and selection, read only), the Developer Console's API and API
+    // Mesh's (the tests serve their own), and the organization and mesh project to use when no
+    // option names them
+    Aio::class => static fn (Container $c): Aio => new Aio(
+        $c->get(Environment::class)->variable(Aio::SETTING, 'aio') ?? 'aio',
+    ),
+    ConsoleApi::class => static fn (Container $c): ConsoleApi => new ConsoleApi(
+        $c->get(AdobeApi::class),
+        $c->get(Environment::class)->variable('ACKROYD_ADOBE_CONSOLE_API', ConsoleApi::URL) ?? ConsoleApi::URL,
+    ),
+    MeshApi::class => static fn (Container $c): MeshApi => new MeshApi(
+        $c->get(AdobeApi::class),
+        $c->get(Environment::class)->variable('ACKROYD_MESH_API', MeshApi::URL) ?? MeshApi::URL,
+        $c->get(Environment::class)->variable(MeshApi::KEY_SETTING, MeshApi::API_KEY) ?? MeshApi::API_KEY,
+    ),
+    Targets::class => static fn (Container $c): Targets => new Targets(
+        $c->get(Aio::class),
+        $c->get(ConsoleApi::class),
+        $c->get(Environment::class)->variable(Targets::ORG_SETTING),
+    ),
+    MeshAccess::class => static fn (Container $c): MeshAccess => new MeshAccess(
+        $c->get(Aio::class),
+        $c->get(Targets::class),
+        $c->get(MeshApi::class),
+        $c->get(Environment::class)->variable(MeshAccess::PROJECT_SETTING),
     ),
 
     // the phar running, which self-update replaces (none from a checkout), and where it reads the

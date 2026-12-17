@@ -13,13 +13,16 @@ on it.
 - `src/Cli.php`: every command, listed by hand.
 - `src/Core/`: what the commands share, knowing no command (phpat checks it): `MagentoCloud`,
   `Tunnels`, `Home`, `Policy` (the guard: kinds and `ACKROYD_ALLOW`), `Kind`, `ExitCode`,
-  `NotPortedYet`, `Sql/` (the statement rules of `cloud:db:query`).
+  `NotPortedYet`, `Since` (`--since` / `--until` times), `Sql/` (the statement rules of
+  `cloud:db:query`), `AdobeIo/` (`aio`'s login and selection, read only; the Developer Console's
+  and API Mesh's APIs; the target found by name), `Mesh/` (a mesh request's log read: its Python
+  literal, source calls and errors).
 - `src/Answer/`: answers to errors several commands share.
 - `src/<Area>/<Command>/`: one folder per command: `<Name>Command`, `<Name>Input`, its steps, its
   data and errors.
 - `tests/Unit/`, `tests/Ports/Cli/` (each command's pipeline on input objects, its collaborators
   pointed at the fakes), `tests/EndToEnd/` (the binary, and the phar built with Box: group `phar`),
-  `tests/Fake/` (stand-ins for `magento-cloud`, `ssh` and a release server).
+  `tests/Fake/` (stand-ins for `magento-cloud`, `ssh`, `aio`, a release server and Adobe's APIs).
 - `COMMANDS.md`: every command and its state. `PORTING.md`: how a command is ported.
 
 ## Checks

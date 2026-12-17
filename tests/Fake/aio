@@ -1,0 +1,64 @@
+#!/usr/bin/env php
+<?php
+
+// A stand-in for Adobe's aio command line, with made-up answers. FAKE_AIO says what its login is:
+// unset or "valid" (a valid access token), "expired" (the access token expired, the refresh token
+// valid: `login --bare --no-open` prints a new one, after an update note on its error output),
+// "refreshfails" (the same, but the refresh is refused), "loggedout" (both expired), "never" (no
+// login at all), "badtoken" (a valid one the fake APIs refuse), "garbled" (no JSON). FAKE_AIO_SELECTION
+// says what is selected: unset or "stage" (the mesh project's Stage workspace), "menu" (another
+// project's workspace), "none" (nothing). Anything else is an error, so a test notices a call it
+// didn't expect: aio's selection and configuration are only ever read.
+
+$args = array_slice($argv, 1);
+$login = getenv('FAKE_AIO') ?: 'valid';
+$selection = getenv('FAKE_AIO_SELECTION') ?: 'stage';
+$inAnHour = (int) (microtime(true) * 1000) + 3_600_000;
+$anHourAgo = (int) (microtime(true) * 1000) - 3_600_000;
+
+if ($args === ['config', 'get', 'ims.contexts.cli', '--json']) {
+    $token = static fn (string $token, int $expiry): array => ['token' => $token, 'expiry' => $expiry];
+    echo match ($login) {
+        'never' => '',
+        'garbled' => "not json\n",
+        default => json_encode([
+            'cli.bare-output' => true,
+            'access_token' => match ($login) {
+                'valid' => $token('made-up-token', $inAnHour),
+                'badtoken' => $token('not-the-token', $inAnHour),
+                // expiring in 5 minutes: within aio's 10, no longer used
+                default => $token('made-up-old-token', $login === 'expired' ? $inAnHour - 3_300_000 : $anHourAgo),
+            },
+            'refresh_token' => $token('made-up-refresh-token', $login === 'loggedout' ? $anHourAgo : $inAnHour),
+        ]) . "\n",
+    };
+    exit(0);
+}
+if ($args === ['login', '--bare', '--no-open']) {
+    fwrite(STDERR, " ›   Warning: @adobe/aio-cli update available from 11.2.0 to 12.0.0.\n");
+    if ($login === 'refreshfails') {
+        fwrite(STDERR, " ›   Error: Cannot get token for context 'cli': the refresh token was refused\n");
+        exit(1);
+    }
+    echo "made-up-token\n";
+    exit(0);
+}
+if ($args === ['config', 'get', 'console', '--json']) {
+    echo match ($selection) {
+        'none' => '',
+        'menu' => json_encode([
+            'org' => ['id' => '111111', 'name' => 'Made Up Org', 'code' => 'ABC123@AdobeOrg'],
+            'project' => ['id' => '1002', 'name' => 'MenuApi', 'title' => 'Menu API'],
+            'workspace' => ['id' => '3001', 'name' => 'Development'],
+        ]) . "\n",
+        default => json_encode([
+            'org' => ['id' => '111111', 'name' => 'Made Up Org', 'code' => 'ABC123@AdobeOrg'],
+            'project' => ['id' => '1001', 'name' => 'AppBuilder', 'title' => 'Made Up API Mesh'],
+            'workspace' => ['id' => '2002', 'name' => 'Stage'],
+        ]) . "\n",
+    };
+    exit(0);
+}
+
+fwrite(STDERR, 'fake aio: no answer for ' . implode(' ', $args) . "\n");
+exit(2);
