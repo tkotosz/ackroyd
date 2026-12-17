@@ -1,48 +1,59 @@
 # Ackroyd
 
-A command-line toolkit for Adobe Commerce on cloud infrastructure: the commands developers keep
-needing and the official command-line tools don't give, for people and for the AI agents working
-for them. An outbound proxy through an environment, RabbitMQ's admin page, Fastly without handling
-its credentials, safe read-only database queries, logs from every node at once, and readable API
-Mesh and App Builder logs.
+[![License](https://img.shields.io/github/license/tkotosz/ackroyd)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/tkotosz/ackroyd)](https://github.com/tkotosz/ackroyd/releases/latest)
+[![CI](https://github.com/tkotosz/ackroyd/actions/workflows/ci.yml/badge.svg)](https://github.com/tkotosz/ackroyd/actions/workflows/ci.yml)
 
-Ackroyd builds on the official `magento-cloud` command line (and, for API Mesh and App Builder,
-Adobe's `aio`) and
-borrows its login: it has none of its own, and never writes or prints a credential.
+Ackroyd is a command-line toolkit for developers and AI agents working with Adobe Commerce on
+cloud infrastructure. Run a command through an environment’s outbound proxy, open RabbitMQ’s
+admin page, inspect Fastly, query a database or read logs from every node at once. You can also
+trace API Mesh failures and search App Builder activation logs.
 
-> [COMMANDS.md](COMMANDS.md) says what each command was checked against by hand.
+Ackroyd uses your existing logins. It keeps service credentials in memory for the current run.
+Only `cloud:rabbitmq:open --show-login` prints a service login. Logs and query results can contain
+sensitive information, so check them before sharing.
 
-Ackroyd is an independent project, not made or endorsed by Adobe. Adobe and Adobe Commerce are
+[COMMANDS.md](COMMANDS.md) records how each command was tested.
+
+Ackroyd is an independent project. Adobe does not make or endorse it. Adobe and Adobe Commerce are
 trademarks of Adobe.
 
 ## Requirements
 
-- PHP 8.4 or newer, with the curl extension, on the command line.
-- `magento-cloud`, logged in (`magento-cloud auth:info`), and `ssh`.
-- For the `mesh:` and `appbuilder:` commands: Adobe's `aio`, logged in (`aio login`). Its
-  selection (`aio where`) is only read, never changed.
+- PHP 8.4 or newer on the command line with the curl and Phar extensions.
+- For cloud environments, install `magento-cloud` and `ssh`. Check your login with
+  `magento-cloud auth:info`.
+- For API Mesh and App Builder, install Adobe’s `aio` and run `aio login`. Ackroyd reads your
+  selection (`aio where`) without changing it.
 
 ## Install
 
-There is no release yet: until there is, build the phar from source (see "From source").
+Download `ackroyd.phar` and `ackroyd.phar.sha256` from the
+[latest release](https://github.com/tkotosz/ackroyd/releases/latest) into the same directory.
+You can also [build from source](#from-source).
 
-Download `ackroyd.phar` from the latest release, make it executable and put it on your `PATH`:
+Verify the download before installing it. On Linux, run `sha256sum -c ackroyd.phar.sha256`.
+On macOS, run `shasum -a 256 -c ackroyd.phar.sha256`. Continue only if the check reports
+`ackroyd.phar: OK`.
 
 ```sh
+mkdir -p "$HOME/.local/bin"
 chmod +x ackroyd.phar
-mv ackroyd.phar ~/.local/bin/ackroyd
+mv ackroyd.phar "$HOME/.local/bin/ackroyd"
+export PATH="$HOME/.local/bin:$PATH"
 ackroyd --version
-ackroyd self-update   # later: replaces it with the latest release
+ackroyd list --raw
 ```
 
-The phar checks the PHP version and extensions it needs before anything else.
+Keep `$HOME/.local/bin` on your `PATH` in future shells. To update an installed phar, run
+`ackroyd self-update`. It checks the new phar’s SHA-256 checksum before replacing the running file.
 
 ## Commands
 
-`ackroyd list` shows every command with its kind; `ackroyd help <command>` its arguments, options
-and details.
-Commands that work on an environment take `-p <project>` and `-e <environment>` as `magento-cloud`
-does, and leave them out to use the project and branch of the folder they run in.
+Use `ackroyd list --raw` for the complete list, including nested commands and their kinds.
+Run `ackroyd help <command>` for arguments and options. Commands that target a cloud environment
+accept `-p <project>` and `-e <environment>`. Omit them to use the current directory’s project
+and branch.
 
 | Command | Kind | What it does |
 |---|---|---|
@@ -61,10 +72,10 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log or several, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
 | `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them: size, last change, rotated files |
 | `cloud:logs:report` | read | An error report from whichever node has it: message, fields and trace |
-| `mesh:logs` | read | What failed in API Mesh over a time (`--since`, `--until`; the last 30 minutes when not given, any time of the last 30 days): the failed calls to the sources by call and status (time taken, 5xx without an answer from the origin, a RayID and `x-request-id`), the errors (a Fastly error page by its title, node and XID) and operations; `--requests` one row per failed call instead (with `--format csv` for a ticket). The log files are read in memory, never written |
+| `mesh:logs` | read | Summarize failed source calls, errors and operations in the last 30 minutes. Use `--since` and `--until` within the last 30 days, or `--requests` for individual failures. Logs stay in memory |
 | `mesh:logs:request` | read | One API Mesh request by its RayID: its calls to the sources (status, time, `x-request-id`) and its errors |
 | `mesh:logs:recent` | read | API Mesh's recent requests: RayID, time, status, level |
-| `appbuilder:logs` | read | App Builder (I/O Runtime) activations, newest first: time, action, status, duration, id and a failed one's error; by action (`--action`: its name, `package/action` or a part), time (`--since`, `--until`), failed ones only (`--errors`), how many (`--limit`, 20 unless given, at most 200); `--logs` their log lines instead, oldest first, each led by the action and activation, `--grep <regex>` only the log entries matching (a stack trace kept whole) |
+| `appbuilder:logs` | read | List App Builder activations by action, time and failure status, or search their logs. See [API Mesh and App Builder](#api-mesh-and-app-builder) |
 | `self-update` | write | Replaces the phar with the latest release |
 
 ```text
@@ -90,18 +101,35 @@ $ ackroyd cloud:proxy:run -p abcdefghijk12 -e staging -- curl -s https://api.ipi
 The egress IP is asked through the proxy from `ACKROYD_IP_CHECK_URL` (a page that answers with the
 caller's IP); when that fails, a warning says so and the proxy is used anyway.
 
-The `mesh:` commands take the workspace with `-w` (`-w production`, `-w stage`), the project
-holding the mesh with `--project` and the organization with `--org`: each by its name, title or id,
-or a part of a name only one of them holds (`--project 'api mesh'`). When not given: the settings
-`ACKROYD_ADOBE_PROJECT` and `ACKROYD_ADOBE_ORG`, else what `aio` has selected.
+### API Mesh and App Builder
 
-`appbuilder:logs` takes the workspace, project and organization the same way, except that each App
-Builder app is a project of its own: without `--project` it is `aio`'s selected one, never
-`ACKROYD_ADOBE_PROJECT`. It reads the workspace's I/O Runtime login from the Developer Console with
-`aio`'s login, in memory only, as `aio app use` would (without writing it to a `.env`).
+Use `--org`, `--project` and `-w` to select an organization, project and workspace. Each accepts
+a name, title, ID or unique part of a name or title. Both command groups use `ACKROYD_ADOBE_ORG`
+when you omit `--org`. Mesh also uses `ACKROYD_ADOBE_PROJECT` when you omit `--project`.
+App Builder ignores that setting because each app has its own project. For any remaining choices,
+Ackroyd uses the selection shown by `aio where`.
 
-Every command takes `--format text|csv|json`. With `csv` or `json` the standard output holds only
-the data and every message goes to the error output, so a program reads one and checks the other.
+```sh
+ackroyd mesh:logs --project 'API Mesh' -w stage --since 2h --requests --format csv
+ackroyd appbuilder:logs --project 'Menu API' -w Development --errors --since 2h
+ackroyd appbuilder:logs --project 'Menu API' -w Development --grep 'timeout|failed'
+```
+
+Mesh logs are sampled. The most recent minute is unavailable, and a missing RayID does not
+prove that a request never ran.
+
+App Builder reads the workspace’s Runtime login from the Developer Console without writing a
+`.env` file. It returns the latest 20 activations by default. Set `--limit` to a value from 1 to
+200. With `--errors`, Ackroyd searches up to 1,000 recent activations for failures. Narrow the
+search with `--action`, `--since` or `--until` to look further back. Use `--logs` for log entries
+in activation order, oldest first. `--grep` implies `--logs` and applies a case-insensitive PCRE
+pattern to whole entries, so a matching stack trace stays together.
+
+### Output
+
+Ackroyd commands accept `--format text`, `--format csv` and `--format json`. For CSV and JSON,
+Ackroyd sends data to standard output and diagnostics to standard error. Use `--steps` to follow
+the command’s progress on standard error.
 
 ## For agents
 
@@ -109,18 +137,18 @@ the data and every message goes to the error output, so a program reads one and 
   nothing remotely), `write`, or `exec` (runs a command it is given: `cloud:proxy:run`). A risky
   action is always a command of its own (`cloud:fastly:purge` beside `cloud:fastly:vcl`), never an
   option, so an agent's settings can allow commands by their names.
-- **`exec` is a shell:** allowing `ackroyd cloud:proxy:run` lets an agent run any command through
-  it (`… -- rm -rf ~`). Allow it only as you would allow the commands it runs, or not at all:
-  `ACKROYD_ALLOW=read,tunnel` refuses it.
+- **Arbitrary commands** can run through `cloud:proxy:run`, including a shell. Grant `exec`
+  only to agents that may run any local program. Set `ACKROYD_ALLOW=read,tunnel` to exclude it
+  and all write commands.
 - **Use allowlists, not denylists:** allow `ackroyd cloud:tunnel:list`, `ackroyd cloud:db:query`,
   … by prefix. Options may come before the command's name (`ackroyd -n cloud:fastly:purge`), which
   slips past a denylist.
 - **`ACKROYD_ALLOW`:** a comma-separated list of kinds (`read,tunnel`). Any other kind is refused
   before it runs, with exit code 3. A guardrail: the real boundary is the account the agent uses.
-- **Production is a separate step:** a command that works on an environment whose type is
-  production (the API's word, not the environment's name) asks to confirm in a terminal. Without
-  a terminal (an agent, a script, `-n`) it is refused unless `--allow-production` is given. The
-  `tunnel`, `exec` and `write` commands that reach an environment have it.
+- **Production confirmation** applies to opening proxies and RabbitMQ tunnels, running a
+  command through a proxy and changing Fastly. Ackroyd checks the environment type reported by
+  the API. In production, confirm in a terminal or pass `--allow-production`. Non-interactive
+  runs (`-n`) require the flag in production.
 
 ### Exit codes
 
@@ -128,9 +156,9 @@ the data and every message goes to the error output, so a program reads one and 
 |---|---|
 | 0 | Done |
 | 1 | Failed (the message says why) |
-| 2 | Used wrongly: a missing argument, a value of the wrong type, a `--grep` the nodes can't compile |
+| 2 | Used wrongly: a missing argument, a value of the wrong type, an invalid `--grep` pattern |
 | 3 | Refused: `ACKROYD_ALLOW` leaves the kind out, or a production environment was not confirmed |
-| 4 | Not used (it was "not ported yet") |
+| 4 | Reserved |
 | 5 | `magento-cloud`, `ssh` or `aio` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment; every node of a `--follow` ended |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
@@ -180,7 +208,7 @@ All optional, read from the environment:
 
 | Variable | What |
 |---|---|
-| `ACKROYD_ALLOW` | The kinds of command that may run (`read,tunnel`); every kind when unset |
+| `ACKROYD_ALLOW` | The kinds of command that may run (`read,tunnel`); every kind when unset or blank |
 | `ACKROYD_HOME` | Ackroyd's own folder; `~/.ackroyd` when unset |
 | `ACKROYD_MAGENTO_CLOUD` | The `magento-cloud` to run; found on the `PATH` when unset |
 | `ACKROYD_SSH` | The `ssh` to run; found on the `PATH` when unset |
@@ -197,10 +225,14 @@ name with an option (`cloud:fastly:vcl --snippets <folder>`), and to the phar it
 
 ## From source
 
+From a checkout, use Composer to install dependencies. To build the phar, install
+[Box 4.7.1](https://github.com/box-project/box/releases/tag/4.7.1) as well.
+
 ```sh
 composer install
-bin/ackroyd list
-box compile          # builds build/ackroyd.phar (Box 4.7, https://github.com/box-project/box)
+bin/ackroyd list --raw
+box compile --no-interaction
+php build/ackroyd.phar --version
 ```
 
 [AGENTS.md](AGENTS.md) covers the checks; [ADDING-A-COMMAND.md](ADDING-A-COMMAND.md) how a
