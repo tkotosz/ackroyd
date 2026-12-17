@@ -16,7 +16,8 @@ on it.
   `NotPortedYet`, `Since` (`--since` / `--until` times), `Sql/` (the statement rules of
   `cloud:db:query`), `AdobeIo/` (`aio`'s login and selection, read only; the Developer Console's
   and API Mesh's APIs; the target found by name), `Mesh/` (a mesh request's log read: its Python
-  literal, source calls and errors).
+  literal, source calls and errors), `Fastly/` (the credentials read on an environment, Fastly's API,
+  the edge ACLs).
 - `src/Answer/`: answers to errors several commands share.
 - `src/<Area>/<Command>/`: one folder per command: `<Name>Command`, `<Name>Input`, its steps, its
   data and errors.

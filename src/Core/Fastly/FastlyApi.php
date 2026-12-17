@@ -11,12 +11,14 @@ use Tkotosz\NoThrow\NoThrow;
 use function Safe\curl_exec;
 use function Safe\curl_getinfo;
 use function Safe\curl_init;
+use function Safe\curl_setopt;
 use function Safe\json_decode;
+use function Safe\preg_replace;
 
 /**
- * Fastly's API, read with a service's credentials: the token goes in the `Fastly-Key` header and
- * nowhere else (not in a failure's message). Only GET: a command that changes something adds its
- * own method here, and is a `write` command.
+ * Fastly's API, with a service's credentials: the token goes in the `Fastly-Key` header and
+ * nowhere else (not in a failure's message). GET reads; POST and DELETE change something, and
+ * only a `write` command calls them.
  */
 final readonly class FastlyApi
 {
@@ -33,15 +35,63 @@ final readonly class FastlyApi
      */
     public function get(FastlyCredentials $credentials, string $path): array|FastlyFailed
     {
-        $call = "GET /service/{$credentials->serviceId}$path";
+        return $this->call('GET', $credentials, "/service/{$credentials->serviceId}$path");
+    }
+
+    /**
+     * @param string $path under the service: `/purge_all`, `/acl/<id>/entry`
+     * @param array<string, string|int> $form the fields sent (form-encoded, as Fastly takes them)
+     * @return array<mixed>|FastlyFailed the decoded answer
+     */
+    public function post(FastlyCredentials $credentials, string $path, array $form = []): array|FastlyFailed
+    {
+        return $this->call('POST', $credentials, "/service/{$credentials->serviceId}$path", $form);
+    }
+
+    /**
+     * @param string $path under the service: `/acl/<id>/entry/<id>`
+     * @return array<mixed>|FastlyFailed the decoded answer
+     */
+    public function delete(FastlyCredentials $credentials, string $path): array|FastlyFailed
+    {
+        return $this->call('DELETE', $credentials, "/service/{$credentials->serviceId}$path");
+    }
+
+    /**
+     * One URL purged (`POST /purge/<host and path>`, the URL without its scheme): Fastly finds the
+     * service by the URL's host, so the caller makes sure the host is this service's.
+     *
+     * @return array<mixed>|FastlyFailed the decoded answer
+     */
+    public function purgeUrl(FastlyCredentials $credentials, string $url): array|FastlyFailed
+    {
+        return $this->call('POST', $credentials, '/purge/' . preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', $url));
+    }
+
+    /**
+     * @param 'GET'|'POST'|'DELETE' $method
+     * @param array<string, string|int>|null $form the fields of a POST
+     * @return array<mixed>|FastlyFailed
+     */
+    private function call(
+        string $method,
+        FastlyCredentials $credentials,
+        string $path,
+        ?array $form = null,
+    ): array|FastlyFailed {
+        $call = "$method $path";
         try {
-            $curl = curl_init("$this->url/service/{$credentials->serviceId}$path");
+            $curl = curl_init("$this->url$path");
             curl_setopt_array($curl, [
                 CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CUSTOMREQUEST => $method,
                 CURLOPT_HTTPHEADER => ["Fastly-Key: $credentials->token", 'Accept: application/json'],
                 CURLOPT_CONNECTTIMEOUT => 10,
                 CURLOPT_TIMEOUT => $this->timeout,
             ]);
+            if ($method === 'POST') {
+                curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($form ?? []));
+            }
             $body = (string) curl_exec($curl);
             $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         } catch (SafeExceptionInterface $failed) {
@@ -57,7 +107,7 @@ final readonly class FastlyApi
         }
         $said = is_array($answer)
             ? trim(self::text($answer, 'msg') . ': ' . self::text($answer, 'detail'), ': ')
-            : substr(trim($body), 0, 200);
+            : substr(trim(preg_replace('/\s+/', ' ', strip_tags($body))), 0, 200);
 
         return new FastlyFailed($call, $status, $said);
     }

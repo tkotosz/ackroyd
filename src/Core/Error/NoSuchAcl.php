@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ackroyd\Cloud\Fastly\AclList;
+namespace Ackroyd\Core\Error;
 
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Pipeline\DomainError;

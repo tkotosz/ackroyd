@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ackroyd\Cloud\Fastly\AclList;
+namespace Ackroyd\Answer;
 
+use Ackroyd\Core\Error\NoSuchAcl;
 use Ackroyd\Core\ExitCode;
 use Turnout\Console\Outcome;
 

@@ -6,12 +6,6 @@ namespace Ackroyd\Tests\Ports\Cli;
 
 use Ackroyd\AppBuilder\Logs\ShowActivationsCommand;
 use Ackroyd\AppBuilder\Logs\ShowActivationsInput;
-use Ackroyd\Cloud\Fastly\AclAdd\AddAclEntryCommand;
-use Ackroyd\Cloud\Fastly\AclAdd\AddAclEntryInput;
-use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryCommand;
-use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryInput;
-use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyCommand;
-use Ackroyd\Cloud\Fastly\Purge\PurgeFastlyInput;
 use Ackroyd\Core\NotPortedYet;
 use Ackroyd\Core\Sql\Statement;
 use Ackroyd\Core\Sql\Statements;
@@ -33,21 +27,6 @@ final class SkeletonCommandsTest extends TestCase
     /** @return iterable<string, array{class-string, object, string}> */
     public static function skeletons(): iterable
     {
-        yield 'cloud:fastly:purge' => [
-            PurgeFastlyCommand::class,
-            new PurgeFastlyInput(all: true, allowProduction: true),
-            'ReadFastlyCredentials',
-        ];
-        yield 'cloud:fastly:acl:add' => [
-            AddAclEntryCommand::class,
-            new AddAclEntryInput('allowlist', '192.0.2.1'),
-            'ReadFastlyCredentials',
-        ];
-        yield 'cloud:fastly:acl:remove' => [
-            RemoveAclEntryCommand::class,
-            new RemoveAclEntryInput('allowlist', '192.0.2.1'),
-            'ReadFastlyCredentials',
-        ];
         yield 'appbuilder:logs' => [
             ShowActivationsCommand::class,
             new ShowActivationsInput(errors: true),

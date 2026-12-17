@@ -54,9 +54,10 @@ does, and leave them out to use the project and branch of the folder they run in
 | `cloud:tunnel:close` | tunnel | Closes one tunnel, or all of them |
 | `cloud:fastly:vcl` | read | The generated VCL of the active (or `--fastly-version`) version, one subroutine (`--sub`), its snippets written to a folder (`--snippets`), or a diff between versions (`--diff`) |
 | `cloud:fastly:versions` | read | The Fastly service's latest versions: active, locked, updated, comment |
-| `cloud:fastly:purge` | write | Purges a URL, a surrogate key, or everything (*not ported*) |
+| `cloud:fastly:purge` | write | Purges one URL (`--url`, only on one of the service's domains; it runs through the service's VCL, which may refuse it), one surrogate key (`--key`), or everything (`--all`): a hard purge |
 | `cloud:fastly:acl:list` | read | The active version's edge ACLs with how many entries each has, one ACL's entries (`<acl>`), or the entries holding an IP and whether each ACL matches it (`--ip`, ranges and negated entries included) |
-| `cloud:fastly:acl:add`, `…:remove` | write | Adds or removes an IP or range (*not ported*) |
+| `cloud:fastly:acl:add` | write | Adds an IP or range to an edge ACL (`--comment` kept with it), live at once without a new version; nothing when it is already there; a warning when the VCL never checks that ACL |
+| `cloud:fastly:acl:remove` | write | Removes the entry of exactly that IP or range from an edge ACL, live at once |
 | `cloud:db:query` | read | One read-only statement on the replica (else the primary; `--primary` for rows written a moment ago), its rows as a table (see "Database safety"): `--rows` the `LIMIT` added when it has none, `--seconds` its time limit; `-` as the statement reads it from the standard input |
 | `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log or several, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
 | `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them: size, last change, rotated files |
@@ -129,10 +130,10 @@ the data and every message goes to the error output, so a program reads one and 
 | 5 | `magento-cloud`, `ssh` or `aio` is not installed or not on the `PATH` |
 | 6 | `magento-cloud` failed: not logged in, no such project or environment; every node of a `--follow` ended |
 | 7 | A tunnel could not be opened or closed, or what it leads to didn't answer (RabbitMQ's login) |
-| 8 | Not found (a tunnel's id, an environment's RabbitMQ, Fastly or database, a Fastly version, subroutine or ACL, a log, an error report; an Adobe organization, project or workspace, a workspace's mesh, a mesh request) |
+| 8 | Not found (a tunnel's id, an environment's RabbitMQ, Fastly or database, a Fastly version, subroutine, ACL or ACL entry, a URL's host among the Fastly service's domains, a log, an error report; an Adobe organization, project or workspace, a workspace's mesh, a mesh request) |
 | 9 | The database statement breaks a rule of `cloud:db:query`, or the read-only transaction refused it |
 | 10 | `self-update` could not update the phar |
-| 11 | Fastly's API failed: the token rejected, no such version |
+| 11 | Fastly's API failed: the token rejected, no such version, a change refused |
 | 12 | `aio` or Adobe's APIs failed: not logged in (or the login expired), the login refused, no answer |
 | 130 | Stopped with Ctrl+C |
 
