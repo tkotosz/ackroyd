@@ -164,6 +164,20 @@ final class FastlyWriteCommandsTest extends TestCase
             new PurgeFastlyInput('abc', 'staging', url: 'ftp://www.example.com/page'),
             ['url' => 'an http or https URL, e.g. https://www.example.com/page'],
         ];
+        foreach (['.', '..'] as $key) {
+            yield "relative key $key" => [
+                new PurgeFastlyInput('abc', 'staging', key: $key),
+                ['key' => 'a surrogate key other than . or ..'],
+            ];
+        }
+        yield 'credentials' => [
+            new PurgeFastlyInput('abc', 'staging', url: 'https://user:pass@www.example.com/page'),
+            ['url' => 'a URL without credentials'],
+        ];
+        yield 'parent directory' => [
+            new PurgeFastlyInput('abc', 'staging', url: 'https://www.example.com/../other.example.org/page'),
+            ['url' => 'a URL without parent directory segments'],
+        ];
         yield 'no URL' => [
             new PurgeFastlyInput('abc', 'staging', url: 'www.example.com/page'),
             ['url' => 'an http or https URL, e.g. https://www.example.com/page'],

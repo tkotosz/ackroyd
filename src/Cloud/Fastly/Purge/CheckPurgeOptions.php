@@ -26,8 +26,18 @@ final readonly class CheckPurgeOptions
             return new BadPurgeOptions(['purge' => self::ONE . ($given === 0 ? '' : ', not more')]);
         }
         $target = new Target($input->project, $input->environment);
+        if ($key === '.' || $key === '..') {
+            return new BadPurgeOptions(['key' => 'a surrogate key other than . or ..']);
+        }
         if ($url !== null) {
             try {
+                if (parse_url($url, PHP_URL_USER) !== null) {
+                    return new BadPurgeOptions(['url' => 'a URL without credentials']);
+                }
+                // curl resolves parent directories against the API path, including the host we checked.
+                if (in_array('..', explode('/', (string) parse_url($url, PHP_URL_PATH)), true)) {
+                    return new BadPurgeOptions(['url' => 'a URL without parent directory segments']);
+                }
                 $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
                 $host = parse_url($url, PHP_URL_HOST);
             } catch (UrlException) {
