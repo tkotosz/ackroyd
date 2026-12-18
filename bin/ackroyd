@@ -18,4 +18,10 @@ use Turnout\Console\Console;
 use Turnout\Kernel;
 
 // its own folder booted (inside the phar too), never the one it is run from
-exit(Console::standalone(Kernel::boot(dirname(__DIR__)), 'Ackroyd', Version::running())->run());
+$console = Console::standalone(
+    Kernel::boot(dirname(__DIR__)),
+    'Ackroyd',
+    Version::running(),
+    documentation: 'https://ackroyd.readthedocs.io/',
+);
+exit($console->run());

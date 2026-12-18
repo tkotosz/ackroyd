@@ -85,6 +85,11 @@ final class PharTest extends TestCase
         Journeys::listShowsEveryCommandWithItsKind($this->tool);
     }
 
+    public function testTheGuideAppearsOnlyInGeneralTextHelpAndLists(): void
+    {
+        Journeys::theGuideAppearsOnlyInGeneralTextHelpAndLists($this->tool);
+    }
+
     public function testACommandCanBeInspectedWithoutRunningIt(): void
     {
         Journeys::aCommandCanBeInspectedWithoutRunningIt($this->tool);

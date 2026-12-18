@@ -131,6 +131,28 @@ the command’s progress on standard error.
 
 ## For agents
 
+### Explore before running a command
+
+Run `ackroyd` or `ackroyd help` for a quick guide. Use these commands to discover
+the available actions and inspect one without connecting to a cloud environment.
+
+```sh
+ackroyd list --raw
+ackroyd cloud:db:query --help
+ackroyd cloud:db:query --pipeline
+```
+
+`--help` explains the inputs. `--pipeline` shows the steps, possible errors and handlers.
+Neither runs the query. Once you have confirmed the target and permission to proceed,
+run the command with `--steps` to see timings on standard error while keeping JSON on
+standard output.
+
+```sh
+ackroyd cloud:db:query -e staging --format json --steps 'SELECT store_id, code FROM store'
+```
+
+### Permissions
+
 - **Kinds:** every command is `read` (changes nothing), `tunnel` (opens network access, changes
   nothing remotely), `write`, or `exec` (runs a command it is given: `cloud:proxy:run`). A risky
   action is always a command of its own (`cloud:fastly:purge` beside `cloud:fastly:vcl`), never an
