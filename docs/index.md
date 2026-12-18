@@ -24,7 +24,7 @@ executed and how long each took.
 | Command | When to use it |
 | --- | --- |
 | [cloud:logs:list](commands/cloud-logs-list.md) | Find the log names available on an environment and how far back their rotated files go. |
-| [cloud:logs](commands/cloud-logs.md) | Search one or more logs across nodes, count matches or watch new entries arrive. |
+| [cloud:logs](commands/cloud-logs.md) | Search logs across nodes (every Magento log when none is named), count matches or watch new entries arrive. |
 | [cloud:logs:report](commands/cloud-logs-report.md) | Look up the error log record number shown on a storefront error page. |
 ## Database
 

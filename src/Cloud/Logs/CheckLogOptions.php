@@ -11,14 +11,17 @@ use Tkotosz\NoThrow\NoThrow;
 /**
  * The command line checked before anything is asked: each log is a name (`exception`),
  * `platform/<name>`, or a `.log` file under Magento's `var/log/` or the platform's `/var/log/`,
- * nothing else (no `..`): a log, never `app/etc/env.php` or a token file. `--since` is a time or
- * how long ago; `--level` a level; `--lines` at least 1; `--count` not with `--follow`.
+ * nothing else (no `..`): a log, never `app/etc/env.php` or a token file; none is every Magento
+ * log, but those are too many to follow. `--since` is a time or how long ago; `--level` a level;
+ * `--lines` at least 1; `--count` not with `--follow`.
  */
 final readonly class CheckLogOptions
 {
     public const array LEVELS = ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'];
     public const string LOG_FORMS = 'a name (exception), platform/<name> (platform/access), or a .log file under '
         . 'var/log/ or /var/log/';
+    public const string FOLLOW_NAMED = 'with the logs to follow named: every Magento log is too many '
+        . '(cloud:logs:list shows them)';
 
     #[NoThrow]
     public function __construct(private Since $since)
@@ -30,8 +33,8 @@ final readonly class CheckLogOptions
     {
         $problems = [];
         $logs = array_values(array_unique($input->logs));
-        if ($logs === []) {
-            return new BadLogOptions(['log' => self::LOG_FORMS]);
+        if ($logs === [] && $input->follow) {
+            $problems['follow'] = self::FOLLOW_NAMED;
         }
         foreach ($logs as $log) {
             if (!self::isLog($log)) {

@@ -8,12 +8,13 @@ use Ackroyd\Core\Target;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * What to read, checked: the logs, where, the filters (`since` as `YYYY-MM-DDTHH:MM:SS`, UTC), how
- * many entries, whether to count them a day instead, and whether to follow them after.
+ * What to read, checked: the logs (none: every Magento log, each node's own), where, the filters
+ * (`since` as `YYYY-MM-DDTHH:MM:SS`, UTC), how many entries, whether to count them a day instead,
+ * and whether to follow them after (only named logs).
  */
 final readonly class LogRequest
 {
-    /** @param non-empty-list<string> $logs */
+    /** @param list<string> $logs */
     #[NoThrow]
     public function __construct(
         public Target $target,
@@ -27,10 +28,10 @@ final readonly class LogRequest
     ) {
     }
 
-    /** The logs as a message names them: `exception`, or `exception, system`. */
+    /** The logs as a message names them: `exception`, `exception, system`, or `the Magento logs`. */
     #[NoThrow]
     public function named(): string
     {
-        return implode(', ', $this->logs);
+        return $this->logs === [] ? 'the Magento logs' : implode(', ', $this->logs);
     }
 }

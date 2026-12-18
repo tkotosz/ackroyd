@@ -8,13 +8,19 @@ use Turnout\Console\Table;
 
 /**
  * The nodes' entries merged by their time (an entry's lines kept together, the nodes' and logs'
- * order kept for the same time), the last `--lines` of them as lines, each prefixed with its node
- * when more than one was read and its log when more than one was; or, with `--count`, how many
- * matched a day, every node together (a column per log when more than one was read). How many
- * matched, and the nodes without a log, said beside them.
+ * order kept for the same time; one several logs of a node have, shown once), the last `--lines`
+ * of them as lines, each prefixed with its node when more than one was read and its log (or logs)
+ * when more than one was (or every Magento log); or, with `--count`, how many matched a day, every
+ * node together (a column per log when more than one was read: with every Magento log, each that
+ * had a match). How many matched, and the nodes without a log, said beside them.
  */
 final readonly class MergeByTime
 {
+    public const string SHOWN_ONCE = 'An entry in several logs is shown once, prefixed with each; the number of '
+        . 'entries counts each copy.';
+    public const string COUNTED_IN_EACH = 'An entry in several logs (Magento writes one to debug and system alike) '
+        . 'is counted in each.';
+
     public function __invoke(NodeLogs $logs): MergedLog
     {
         $request = $logs->request;
@@ -56,37 +62,69 @@ final readonly class MergeByTime
             $warnings,
             $logs->targets,
             count($nodes) > 1,
-            count($request->logs) > 1,
+            count($request->logs) !== 1,
         );
         if ($request->count) {
             return self::counted($merged, $days, $matched, $read, $filtered);
         }
-        usort($entries, static fn (LogEntry $a, LogEntry $b): int => $a->time <=> $b->time);
-        $shown = array_slice($entries, -$request->lines);
+        $once = self::once($entries);
+        usort($once, static fn (LogEntry $a, LogEntry $b): int => $a->time <=> $b->time);
+        $shown = array_slice($once, -$request->lines);
         $lines = [];
         foreach ($shown as $entry) {
             foreach ($entry->lines as $line) {
                 $lines[] = $merged->prefix($entry->node, $entry->log) . $line;
             }
         }
-        $note = $matched === 0 ? $none : sprintf(
+        $note = [$matched === 0 ? $none : sprintf(
             '%s from %s: the last %d of %d entries%s.',
             $request->named(),
             $read,
             count($shown),
             $matched,
             $filtered ? ' that matched' : '',
-        );
+        )];
+        if (count($once) < count($entries)) {
+            $note[] = self::SHOWN_ONCE;
+        }
 
         return new MergedLog(
             $request,
             $lines,
-            [$note],
+            $note,
             $warnings,
             $logs->targets,
             $merged->byNode,
             $merged->byLog,
         );
+    }
+
+    /**
+     * The entries with one a node's logs share (Magento writes one to debug.log and system.log
+     * alike) kept once, its log naming each (`debug,system`), in the order they came; one a log has
+     * twice stays twice: a log's n-th copy pairs with another's n-th.
+     *
+     * @param list<LogEntry> $entries
+     * @return list<LogEntry>
+     */
+    private static function once(array $entries): array
+    {
+        /** @var array<string, non-empty-array<string, non-empty-list<LogEntry>>> $same each entry's copies, by log */
+        $same = [];
+        foreach ($entries as $entry) {
+            $same[serialize([$entry->node, $entry->time, $entry->lines])][$entry->log][] = $entry;
+        }
+        $kept = [];
+        foreach ($same as $byLog) {
+            $first = $byLog[array_key_first($byLog)][0];
+            $copies = max(array_map(count(...), $byLog));
+            for ($nth = 0; $nth < $copies; $nth++) {
+                $in = array_keys(array_filter($byLog, static fn (array $copies): bool => isset($copies[$nth])));
+                $kept[] = new LogEntry($first->node, implode(',', $in), $first->time, $first->lines);
+            }
+        }
+
+        return $kept;
     }
 
     /**
@@ -103,17 +141,25 @@ final readonly class MergeByTime
     ): MergedLog {
         $request = $merged->request;
         uksort($days, static fn (string $a, string $b): int => [$a === '', $a] <=> [$b === '', $b]);
+        $names = $request->logs;
+        if ($names === []) {
+            foreach ($days as $byLog) {
+                array_push($names, ...array_keys($byLog));
+            }
+            $names = array_unique($names);
+            sort($names);
+        }
         $rows = [];
         foreach ($days as $day => $byLog) {
             $row = ['day' => $day === '' ? '(no time)' : $day];
             if ($merged->byLog) {
-                foreach ($request->logs as $name) {
+                foreach ($names as $name) {
                     $row[$name] = $byLog[$name] ?? 0;
                 }
             }
             $rows[] = $row + ['entries' => array_sum($byLog)];
         }
-        $columns = ['day', ...($merged->byLog ? $request->logs : []), 'entries'];
+        $columns = ['day', ...($merged->byLog ? $names : []), 'entries'];
         $note = $matched === 0 ? $merged->note : [sprintf(
             '%s on %s: %d %s%s, on %d %s.',
             $request->named(),
@@ -124,6 +170,9 @@ final readonly class MergeByTime
             count($rows),
             count($rows) === 1 ? 'day' : 'days',
         )];
+        if ($matched > 0 && $request->logs === []) {
+            $note[] = self::COUNTED_IN_EACH;
+        }
         if ($request->since === null) {
             $note[] = 'Only the current files were counted: --since (7d, 2026-12-01) reaches back into the '
                 . 'rotated ones.';

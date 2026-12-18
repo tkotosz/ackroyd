@@ -20,12 +20,15 @@ line leads to error handlers. Use `--steps` to see which steps ran.
 ## Narrow a time window
 
 ```sh
+ackroyd cloud:logs -e staging --since 2h --level error
 ackroyd cloud:logs exception system -e staging --since 2h --grep 'timeout|timed out'
 ackroyd cloud:logs system -e staging --level error --since 7d --count
 ackroyd cloud:logs platform/error -e staging --follow
 ```
 
-Ackroyd filters on the server, includes rotated files and merges entries by time.
+Without a log name, Ackroyd reads every Magento log under `var/log`; name the logs to narrow it
+or to add platform ones. Ackroyd filters on the server, includes rotated files and merges
+entries by time.
 The node prefix identifies where each entry came from. The default is the last 100 entries
 across all selected logs and nodes combined. Set `--lines` for a different total or
 `-I 2` to isolate the second instance of a Pro cluster.
