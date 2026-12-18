@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0208e12ed323a5bfde6945d85833ebae",
+    "content-hash": "2e7d76d8ea1f93d3e15b5c24ea826381",
     "packages": [
         {
             "name": "cuyz/valinor",
@@ -1756,16 +1756,16 @@
         },
         {
             "name": "tkotosz/turnout",
-            "version": "0.13.1",
+            "version": "0.14.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tkotosz/turnout.git",
-                "reference": "07544622616ae90fca66bf3a52c5a39847a63909"
+                "reference": "f4d80833d4bf10f2de1553407033f44124556c1a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tkotosz/turnout/zipball/07544622616ae90fca66bf3a52c5a39847a63909",
-                "reference": "07544622616ae90fca66bf3a52c5a39847a63909",
+                "url": "https://api.github.com/repos/tkotosz/turnout/zipball/f4d80833d4bf10f2de1553407033f44124556c1a",
+                "reference": "f4d80833d4bf10f2de1553407033f44124556c1a",
                 "shasum": ""
             },
             "require": {
@@ -1799,12 +1799,12 @@
                 "symfony/var-dumper": "^5.4.40 || ^6.4.8 || ^7.0.8 || ^8.0",
                 "tkotosz/turnout-phpstan": "^0.4",
                 "tkotosz/turnout-schemas": "^0.3",
-                "tkotosz/turnout-viewer": "^0.9"
+                "tkotosz/turnout-viewer": "^0.10"
             },
             "suggest": {
                 "nyholm/psr7": "A PSR-7/17 implementation, found by php-http/discovery (or guzzlehttp/psr7, laminas/laminas-diactoros)",
                 "psy/psysh": "The PHP prompt `turnout shell` opens in a project (for development: composer require --dev), with symfony/var-dumper 5.4.40, 6.4.8, 7.0.8 or later on PHP 8.4",
-                "tkotosz/turnout-viewer": "The viewer of the pipelines and their runs, which `turnout view` starts, trying scenarios with Behat too (^0.9, for development: composer require --dev)"
+                "tkotosz/turnout-viewer": "The viewer of the pipelines and their runs, which `turnout view` starts, trying scenarios with Behat too (^0.10, for development: composer require --dev)"
             },
             "bin": [
                 "bin/turnout"
@@ -1822,10 +1822,10 @@
             "description": "A web framework on Turnout's typed two-track pipelines: an application as one pipeline from request to response, console commands as pipelines (Symfony Console) and command-line applications of their own, a kernel and a container for projects, and its tools: serve, export, view (with tkotosz/turnout-viewer), map, runs and run, the application and its runs as text, shell, a PHP prompt in the project (with psy/psysh)",
             "support": {
                 "issues": "https://github.com/tkotosz/turnout/issues",
-                "source": "https://github.com/tkotosz/turnout/tree/0.13.1"
+                "source": "https://github.com/tkotosz/turnout/tree/0.14.2"
             },
-            "time": "2026-12-16T20:22:55+00:00",
-            "published-time": "2026-12-16T20:23:08+00:00"
+            "time": "2026-12-18T07:20:48+00:00",
+            "published-time": "2026-12-18T07:21:03+00:00"
         },
         {
             "name": "tkotosz/turnout-pipeline",
