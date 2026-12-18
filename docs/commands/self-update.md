@@ -30,6 +30,7 @@ file and its directory. For a checksum failure, stop and repeat the
 | --- | --- |
 | `--force` | Allow replacement of a development build or a version that is already current or newer. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `write` · [Exit codes and permissions](../automation.md)

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "faea1af4afc82eba3c75b382be4c253e",
+    "content-hash": "06f4b994b91d4f4d7f48e4b5438dda91",
     "packages": [
         {
             "name": "cuyz/valinor",
@@ -1756,16 +1756,16 @@
         },
         {
             "name": "tkotosz/turnout",
-            "version": "0.14.2",
+            "version": "0.15.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tkotosz/turnout.git",
-                "reference": "f4d80833d4bf10f2de1553407033f44124556c1a"
+                "reference": "6debe1d7011d5ad54ec69257f9386b5a1c848334"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tkotosz/turnout/zipball/f4d80833d4bf10f2de1553407033f44124556c1a",
-                "reference": "f4d80833d4bf10f2de1553407033f44124556c1a",
+                "url": "https://api.github.com/repos/tkotosz/turnout/zipball/6debe1d7011d5ad54ec69257f9386b5a1c848334",
+                "reference": "6debe1d7011d5ad54ec69257f9386b5a1c848334",
                 "shasum": ""
             },
             "require": {
@@ -1822,10 +1822,10 @@
             "description": "A web framework on Turnout's typed two-track pipelines: an application as one pipeline from request to response, console commands as pipelines (Symfony Console) and command-line applications of their own, a kernel and a container for projects, and its tools: serve, export, view (with tkotosz/turnout-viewer), map, runs and run, the application and its runs as text, shell, a PHP prompt in the project (with psy/psysh)",
             "support": {
                 "issues": "https://github.com/tkotosz/turnout/issues",
-                "source": "https://github.com/tkotosz/turnout/tree/0.14.2"
+                "source": "https://github.com/tkotosz/turnout/tree/0.15.0"
             },
-            "time": "2026-12-18T07:20:48+00:00",
-            "published-time": "2026-12-18T07:21:03+00:00"
+            "time": "2026-12-18T08:40:32+00:00",
+            "published-time": "2026-12-18T08:40:42+00:00"
         },
         {
             "name": "tkotosz/turnout-pipeline",

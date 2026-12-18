@@ -34,6 +34,7 @@ run `aio login` and check `aio where`.
 | `--project PROJECT` | Mesh project. Defaults to `ACKROYD_ADOBE_PROJECT`, then the project in `aio where`. |
 | `-w, --workspace NAME` | Workspace name or ID. Defaults to the workspace in `aio where`. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `read` · [Exit codes and permissions](../automation.md)

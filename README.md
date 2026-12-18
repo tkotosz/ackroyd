@@ -45,7 +45,11 @@ checks the new phar's checksum before replacing the old one. You can also
 ## Commands
 
 Use `ackroyd list --raw` for the complete list, including nested commands and their kinds.
-Run `ackroyd help <command>` for arguments and options. Commands that target a cloud environment
+Run `ackroyd help <command>` for arguments and options. To inspect a command’s steps and error
+handlers without running it, use `ackroyd cloud:db:query --pipeline`. This works for every
+Ackroyd command, even when you omit required arguments.
+
+Commands that target a cloud environment
 accept `-p <project>` and `-e <environment>`. Omit them to use the current directory’s project
 and branch.
 

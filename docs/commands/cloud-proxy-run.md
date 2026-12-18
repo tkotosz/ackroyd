@@ -40,6 +40,7 @@ Grant `exec` only to a caller allowed to run arbitrary local programs.
 | `--port PORT` | Request a specific local port. Omit to choose a free port. |
 | `--allow-production` | Approve production access without a prompt. Required in production with `-n`. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `exec` · [Exit codes and permissions](../automation.md)

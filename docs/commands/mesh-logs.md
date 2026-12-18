@@ -37,6 +37,7 @@ Check `aio where` if you see no results, then widen the time window.
 | `--until TIME` | End at a UTC time or relative duration. Defaults to one minute ago. |
 | `--requests` | Show individual failed calls instead of totals. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `read` · [Exit codes and permissions](../automation.md)

@@ -30,6 +30,20 @@ final class Journeys
             Assert::assertMatchesRegularExpression("/ $command +.*\\[$kind\\]/", $ran->output);
         }
         Assert::assertStringNotContainsString('serve', $ran->output);
+        Assert::assertDoesNotMatchRegularExpression('/^ +map +/m', $ran->output);
+    }
+
+    public static function aCommandCanBeInspectedWithoutRunningIt(Tool $tool): void
+    {
+        $shown = $tool->run(['cloud:db:query', '--pipeline']);
+
+        Assert::assertSame(0, $shown->code, $shown->errors);
+        Assert::assertSame('', $shown->errors);
+        Assert::assertStringStartsWith("cloud:db:query  QueryCommand\n  ReadStatement", $shown->output);
+        Assert::assertStringContainsString('› CheckOnlyReads', $shown->output);
+        Assert::assertStringContainsString('NoDatabase→ReportNoDatabase', $shown->output);
+        Assert::assertSame([], Folders::names($tool->folder));
+        Assert::assertSame([], Folders::names($tool->home));
     }
 
     public static function aKindNotAllowedIsRefused(Tool $tool): void

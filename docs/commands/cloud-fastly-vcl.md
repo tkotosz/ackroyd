@@ -44,6 +44,7 @@ subroutine or snippets directory gives exit code 2. Choose either `--sub` or
 | `--snippets DIR` | Write each snippet to its own file. |
 | `--diff FROM..TO` | Print Fastly’s diff between two versions. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `read` · [Exit codes and permissions](../automation.md)

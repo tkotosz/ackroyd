@@ -40,6 +40,7 @@ you trust before relying on it. If the port is busy, omit `--port` and use the n
 | `--port PORT` | Request a specific local port. Omit to choose a free port. |
 | `--allow-production` | Approve production access without a prompt. Required in production with `-n`. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `tunnel` · [Exit codes and permissions](../automation.md)
