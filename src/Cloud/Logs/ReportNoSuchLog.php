@@ -13,9 +13,11 @@ final readonly class ReportNoSuchLog
     public function __invoke(NoSuchLog $none): Outcome
     {
         return Outcome::failure(
-            count($none->logs) === 1
-                ? "No node has the log {$none->logs[0]} ($none->path)."
-                : 'No node has any of the logs ' . implode(', ', $none->logs) . " ($none->path, …).",
+            match (count($none->logs)) {
+                0 => "No node has a Magento log (no .log file under $none->path).",
+                1 => "No node has the log {$none->logs[0]} ($none->path).",
+                default => 'No node has any of the logs ' . implode(', ', $none->logs) . " ($none->path, …).",
+            },
             'A Magento log is named as in var/log (exception, system, debug), a platform one as '
             . 'platform/<name> (platform/access, platform/error, platform/cron); cloud:logs:list shows them.',
         )->exitingWith(ExitCode::NOT_FOUND);

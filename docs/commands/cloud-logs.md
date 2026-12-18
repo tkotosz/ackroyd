@@ -1,12 +1,18 @@
 # cloud:logs
 
-Search one or more logs across nodes, count matches or watch new entries arrive.
+Search logs across nodes, count matches or watch new entries arrive.
 
 ```text
-ackroyd cloud:logs [options] LOG [LOG ...]
+ackroyd cloud:logs [options] [LOG ...]
 ```
 
 ## Examples
+
+See what went wrong in the last two hours, in every Magento log at once.
+
+```sh
+ackroyd cloud:logs -e staging --since 2h --level error
+```
 
 Find recent timeouts in two application logs.
 
@@ -27,13 +33,21 @@ Use a name from [cloud:logs:list](cloud-logs-list.md). `exception` reads
 `var/log/exception.log`. Prefix platform logs with `platform/`, as in `platform/access`.
 You can also give a path ending in `.log` under `var/log/` or `/var/log/`.
 
+Without a log, Ackroyd reads every Magento log: each `.log` file under `var/log` on each node.
+Platform logs are left out; name them to include them. Magento writes many entries to more than
+one log (`debug` and `system`, for example): such an entry is shown once, its prefix naming each
+log, while the number of entries counts every copy. `--count` gives a column for each log that
+matched. `--follow` needs the logs named.
+
 ## Read the results
 
 Ackroyd filters on the server, includes rotated files and merges entries by time.
-The prefix identifies the node. If the results are sparse, drop the level and grep filters,
-then check how far back the log goes. Review entries for personal data before sharing.
+The prefix identifies the node, and the log when more than one is read. If the results are
+sparse, drop the level and grep filters, then check how far back the log goes. Review entries
+for personal data before sharing.
 
-Choose either `--count` or `--follow`. Combining them gives exit code 2.
+Choose either `--count` or `--follow`. Combining them gives exit code 2, and so does
+`--follow` without a log.
 Press Ctrl+C to stop following. If every stream ends unexpectedly, check your connection
 and retry.
 

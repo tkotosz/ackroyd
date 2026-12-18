@@ -28,6 +28,8 @@ use Tkotosz\NoThrow\NoThrow;
  *
  * It reads only a log: `<name>` (var/log/<name>.log), `platform/<name>`, a file under `var/log/`
  * or `/var/log/` (CheckLogOptions lets nothing else through; anything else ends it here too).
+ * Without a log, `read` reads every Magento log the node has: each `.log` file under `var/log`
+ * (not a link, a name CheckLogOptions would take), named as `cloud:logs` takes it.
  * Every value the command line gives is a single-quoted shell assignment; the awk program reads
  * them from its environment, so none is parsed as awk.
  */
@@ -53,7 +55,9 @@ final readonly class LogScript
     #[NoThrow]
     public function read(LogRequest $request): string
     {
-        $logs = implode(' ', array_map(self::quoted(...), $request->logs));
+        $logs = $request->logs === []
+            ? self::EVERY
+            : implode(' ', array_map(self::quoted(...), $request->logs));
 
         return $this->values($request) . "set -- $logs\n" . self::GREP_CHECK
             . "for LOG in \"\$@\"; do\nprintf '\\031%s\\n' \"\$LOG\"\n(\n"
@@ -86,6 +90,17 @@ final readonly class LogScript
         find "$dir" -maxdepth 1 -type f -name '*.log*' -printf 'p\t%s\t%T@\t%P\n' 2>/dev/null
         exit 0
 
+        SH;
+
+    /**
+     * Every Magento log the node has, as `set --` takes them: the names hold no space and no
+     * pattern character (the `grep` sees to it), so they are split into words as they are.
+     */
+    private const string EVERY = <<<'SH'
+        $(find "$HOME/var/log" -type f -name '*.log' -printf '%P\n' 2>/dev/null \
+            | grep -E '^([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*[.]log$' \
+            | grep -v -F '..' | LC_ALL=C sort \
+            | sed -e 's#[.]log$##' -e '/\//s#^\(.*\)$#var/log/\1.log#')
         SH;
 
     #[NoThrow]

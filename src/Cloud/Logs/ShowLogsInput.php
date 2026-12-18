@@ -9,8 +9,8 @@ use Symfony\Component\Console\Attribute\Option;
 use Tkotosz\NoThrow\NoThrow;
 
 /**
- * `cloud:logs <log>... [-p <project>] [-e <environment>] [-I <instance>] [--grep <regex>]
- * [--since <time>] [--level <level>] [--lines <n>] [--count] [--follow]`
+ * `cloud:logs [<log>...] [-p <project>] [-e <environment>] [-I <instance>] [--grep <regex>]
+ * [--since <time>] [--level <level>] [--lines <n>] [--count] [--follow]`; no log: every Magento log
  */
 final readonly class ShowLogsInput
 {
@@ -20,9 +20,10 @@ final readonly class ShowLogsInput
         #[Argument(
             'The logs, one or more: a Magento one by its name (exception, system, cron, …: '
             . 'var/log/<name>.log), a platform one as platform/<name> (access, error, cron, php.access, '
-            . 'deploy, …), or a .log file under var/log/ or /var/log/; cloud:logs:list shows them',
+            . 'deploy, …), or a .log file under var/log/ or /var/log/; cloud:logs:list shows them. None: every '
+            . 'Magento log (each .log file under var/log/)',
         )]
-        public array $logs,
+        public array $logs = [],
         #[Option('The project id (when not given: the folder\'s project)', shortcut: 'p')]
         public ?string $project = null,
         #[Option('The environment (when not given: the folder\'s branch)', shortcut: 'e')]

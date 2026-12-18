@@ -13,7 +13,7 @@ use Tkotosz\NoThrow\NoThrow;
  * Every node read at once over `magento-cloud ssh`, each running the logs' script (LogScript):
  * the files found and filtered there, so only the entries that match travel. A node that fails
  * fails the run; a `--grep` the nodes' awk can't compile is used wrongly; a log a node lacks is
- * said, and it is not found when no node has any of the logs.
+ * said, and it is not found when no node has any of the logs (or, for every Magento log, none).
  */
 final readonly class ReadEveryNode
 {
@@ -42,7 +42,7 @@ final readonly class ReadEveryNode
         $found = array_filter($logs, static fn (NodeLog $log): bool => $log->missing === null);
 
         return $logs === [] || $found === []
-            ? new NoSuchLog($nodes->request->logs, $logs[0]->missing ?? $nodes->request->logs[0])
+            ? new NoSuchLog($nodes->request->logs, $logs[0]->missing ?? 'var/log')
             : new NodeLogs($nodes->request, $logs, $nodes->nodes);
     }
 }

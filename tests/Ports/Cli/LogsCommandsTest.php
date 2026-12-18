@@ -8,6 +8,7 @@ use Ackroyd\Cloud\Logs\CheckLogOptions;
 use Ackroyd\Cloud\Logs\ListLogsCommand;
 use Ackroyd\Cloud\Logs\ListLogsInput;
 use Ackroyd\Cloud\Logs\LogScript;
+use Ackroyd\Cloud\Logs\MergeByTime;
 use Ackroyd\Cloud\Logs\NewEntries;
 use Ackroyd\Cloud\Logs\ReadEveryNode;
 use Ackroyd\Cloud\Logs\ShowLogFiles;
@@ -296,6 +297,101 @@ final class LogsCommandsTest extends TestCase
     private const string CURRENT = 'Only the current files were counted: --since (7d, 2026-12-01) reaches back '
         . 'into the rotated ones.';
 
+    #[DataProvider('awks')]
+    public function testWithoutALogEveryMagentoLogIsReadAnEntryInSeveralShownOnce(string $awk): void
+    {
+        $this->use($awk);
+        $this->everyLog();
+
+        self::assertEquals(
+            Outcome::text(
+                '1 cron| [2026-12-15T09:00:00+00:00] main.INFO: cron today [] []',
+                '1 exception| [2026-12-15T10:00:00+00:00] main.CRITICAL: one [] []',
+                "3 system| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []",
+                '1 debug,system| [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []',
+                '3 debug| [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []',
+                '2 system| [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []',
+                '1 var/log/payment/converge.log| [2026-12-15T10:00:02.500000+00:00] main.INFO: paid [] []',
+                '1 debug,system| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+                '1 debug| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+                '2 system| [2026-12-15T10:00:03.500000+00:00] main.CRITICAL: Exception: Boom {"exception":"(Boom)"}',
+                '2 system| #0 /app/vendor/Made/Up.php(12): Made\Up->call()',
+                '2 system| #1 {main} []',
+            )->with(Tone::Note, 'the Magento logs from 3 nodes: the last 10 of 12 entries.', MergeByTime::SHOWN_ONCE),
+            $this->logs(new ShowLogsInput()),
+        );
+        self::assertEquals(
+            Outcome::text(
+                'exception| [2026-12-15T10:00:00+00:00] main.CRITICAL: one [] []',
+                'debug,system| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+                'debug| [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []',
+            )->with(
+                Tone::Note,
+                'the Magento logs from one node: the last 3 of 4 entries that matched.',
+                MergeByTime::SHOWN_ONCE,
+            ),
+            $this->logs(new ShowLogsInput(instance: '1', level: 'error')),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testWithoutALogTheCountHasAColumnForEachMagentoLogThatMatched(string $awk): void
+    {
+        $this->use($awk);
+        $this->everyLog();
+        $day = static fn (string $day, int $cron, int $debug, int $exception, int $system, int $paid): array => [
+            'day' => $day,
+            'cron' => $cron,
+            'debug' => $debug,
+            'exception' => $exception,
+            'system' => $system,
+            'var/log/payment/converge.log' => $paid,
+            'entries' => $cron + $debug + $exception + $system + $paid,
+        ];
+
+        self::assertEquals(
+            Outcome::table(Table::of([
+                $day('2026-12-13', 1, 0, 0, 0, 0),
+                $day('2026-12-14', 1, 0, 0, 0, 0),
+                $day('2026-12-15', 1, 4, 1, 5, 1),
+            ]))->with(
+                Tone::Note,
+                'the Magento logs on 3 nodes: 14 entries matched, on 3 days.',
+                MergeByTime::COUNTED_IN_EACH,
+            ),
+            $this->logs(new ShowLogsInput(since: '2026-12-13T08:00', count: true)),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([
+                ['day' => '2026-12-15', 'debug' => 2, 'exception' => 1, 'system' => 2, 'entries' => 5],
+            ]))
+                ->with(
+                    Tone::Note,
+                    'the Magento logs on 3 nodes: 5 entries matched, on 1 day.',
+                    MergeByTime::COUNTED_IN_EACH,
+                    self::CURRENT,
+                ),
+            $this->logs(new ShowLogsInput(level: 'error', count: true)),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([], ['day', 'entries']))
+                ->with(Tone::Note, 'No entry of the Magento logs matched, on 3 nodes.', self::CURRENT),
+            $this->logs(new ShowLogsInput(grep: 'nothing says this', count: true)),
+        );
+    }
+
+    public function testWithoutALogANodeWithoutMagentoLogsIsNotFound(): void
+    {
+        self::assertEquals(
+            Outcome::failure(
+                'No node has a Magento log (no .log file under var/log).',
+                'A Magento log is named as in var/log (exception, system, debug), a platform one as '
+                . 'platform/<name> (platform/access, platform/error, platform/cron); cloud:logs:list shows them.',
+            )->exitingWith(ExitCode::NOT_FOUND),
+            $this->logs(new ShowLogsInput(environment: 'integration')),
+        );
+    }
+
     public function testNodesWithoutTheLogAreWarnedAboutAndNoNodeIsNotFound(): void
     {
         $outcome = $this->logs(new ShowLogsInput(['exception']));
@@ -320,7 +416,10 @@ final class LogsCommandsTest extends TestCase
     public static function badOptions(): iterable
     {
         $notALog = ['log' => CheckLogOptions::LOG_FORMS];
-        yield 'no log' => [new ShowLogsInput([]), $notALog];
+        yield 'following every log' => [
+            new ShowLogsInput(follow: true),
+            ['follow' => CheckLogOptions::FOLLOW_NAMED],
+        ];
         yield 'a log going up' => [new ShowLogsInput(['../etc/passwd']), $notALog];
         yield 'a log with a space' => [new ShowLogsInput(['sys tem']), $notALog];
         yield "Magento's config" => [new ShowLogsInput(['app/etc/env.php']), $notALog];
@@ -840,6 +939,33 @@ final class LogsCommandsTest extends TestCase
             "[2026-12-15 10:00:01.000000] Launching command 'one'.\n\n"
             . "[2026-12-15 10:01:01.000000] Launching command 'two'.\n\n",
         );
+    }
+
+    /**
+     * Beside staging's logs: one in a folder of var/log; a debug log with node 1's system entries
+     * (Magento writes one to both), one of them twice, and one with the same entry on node 3; and
+     * what no Magento log is: a link out of var/log, a name with a space, a file that is no .log.
+     */
+    private function everyLog(): void
+    {
+        $this->file(
+            'staging/1/home/var/log/payment/converge.log',
+            "[2026-12-15T10:00:02.500000+00:00] main.INFO: paid [] []\n",
+        );
+        $this->file('staging/1/home/var/log/debug.log', <<<'LOG'
+            [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []
+            [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []
+            [2026-12-15T10:00:03.000000+00:00] main.ERROR: payment failed [] []
+
+            LOG);
+        $this->file(
+            'staging/3/home/var/log/debug.log',
+            "[2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []\n",
+        );
+        $this->file('staging/3/home/app/etc/env.php', "[2026-12-15T10:00:04+00:00] main.INFO: env.php was read\n");
+        symlink('../../app/etc/env.php', "$this->nodes/staging/3/home/var/log/env.log");
+        $this->file('staging/2/home/var/log/odd name.log', "[2026-12-15T10:00:04+00:00] main.INFO: odd was read\n");
+        $this->file('staging/2/home/var/log/notes.txt', "[2026-12-15T10:00:04+00:00] main.INFO: txt was read\n");
     }
 
     private function append(string $path, string $content): void
