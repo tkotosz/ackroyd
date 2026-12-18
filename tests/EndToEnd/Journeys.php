@@ -33,6 +33,25 @@ final class Journeys
         Assert::assertDoesNotMatchRegularExpression('/^ +map +/m', $ran->output);
     }
 
+    public static function theGuideAppearsOnlyInGeneralTextHelpAndLists(Tool $tool): void
+    {
+        $url = 'https://ackroyd.readthedocs.io/';
+        foreach ([[], ['list'], ['help'], ['--help']] as $arguments) {
+            $guide = $tool->run($arguments);
+            Assert::assertSame(0, $guide->code, $guide->errors);
+            Assert::assertStringContainsString('<command> --help', $guide->output);
+            Assert::assertStringContainsString('<command> --pipeline', $guide->output);
+            Assert::assertStringContainsString('<command> --steps', $guide->output);
+            Assert::assertStringContainsString($url, $guide->output);
+        }
+        foreach ([['list', '--raw'], ['list', '--format=json'], ['help', '--format=json']] as $arguments) {
+            $plain = $tool->run($arguments);
+            Assert::assertSame(0, $plain->code, $plain->errors);
+            Assert::assertStringNotContainsString($url, $plain->output);
+            Assert::assertStringNotContainsString('<command> --pipeline', $plain->output);
+        }
+    }
+
     public static function aCommandCanBeInspectedWithoutRunningIt(Tool $tool): void
     {
         $shown = $tool->run(['cloud:db:query', '--pipeline']);

@@ -1,5 +1,12 @@
 # Automation and exit codes
 
+## Inspect a command before running it
+
+```{include} ../README.md
+:start-after: "### Explore before running a command"
+:end-before: "### Permissions"
+```
+
 ## Restrict an agent
 
 Use `ackroyd list --raw` to check the kind of each command. Set `ACKROYD_ALLOW` to
