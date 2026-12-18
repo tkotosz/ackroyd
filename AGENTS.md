@@ -68,3 +68,14 @@ escaped mutant there is fixed in a pull request of its own).
   hostnames and personal data.
 - **Names:** no Adobe trademark (or abbreviation of one) in Ackroyd's name, binary or package;
   "for Adobe Commerce" in a description.
+
+## Documentation
+
+Read the Docs and CI build the MyST pages with Sphinx. In a Python 3.13 virtual environment,
+run `pip install -r docs/requirements.txt` and `sphinx-build -W --keep-going docs docs/_build/html`.
+Serve the result with `python -m http.server 8000 --bind 127.0.0.1 --directory docs/_build/html`.
+
+When a pictured pipeline changes, run `composer install` and start `vendor/bin/turnout view`
+on its default localhost port. In another terminal with the virtual environment active, run
+`pip install playwright`, `playwright install chromium --only-shell` and `python docs/pictures.py`.
+Review and commit the changed PNGs. The viewer draws the definitions without running commands.

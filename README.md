@@ -13,6 +13,7 @@ Ackroyd uses your existing logins. It keeps service credentials in memory for th
 Only `cloud:rabbitmq:open --show-login` prints a service login. Logs and query results can contain
 sensitive information, so check them before sharing.
 
+[Command reference and guides](docs/index.md) include examples and command diagrams.
 [COMMANDS.md](COMMANDS.md) records how each command was tested.
 
 Ackroyd is an independent project. Adobe does not make or endorse it. Adobe and Adobe Commerce are
