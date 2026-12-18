@@ -21,6 +21,7 @@ use function Safe\fileperms;
 use function Safe\fsockopen;
 use function Safe\hash_file;
 use function Safe\json_encode;
+use function Safe\preg_match;
 use function Safe\preg_replace;
 use function Safe\shell_exec;
 use function Safe\stream_socket_get_name;
@@ -131,9 +132,16 @@ final class PharTest extends TestCase
         $this->withRelease(self::$built, $version, function (array $environment) use ($version): void {
             $inode = fileinode($this->installed);
 
-            $refused = $this->tool->run(['self-update', '--no-ansi'], $environment);
-            self::assertSame(ExitCode::UPDATE_FAILED, $refused->code, $refused->errors);
-            self::assertStringContainsString("This is a development build ($version)", $refused->errors);
+            $unforced = $this->tool->run(['self-update', '--no-ansi'], $environment);
+            if (preg_match('/^\d+\.\d+\.\d+\z/', $version) === 1) {
+                self::assertSame(0, $unforced->code, $unforced->errors);
+                self::assertStringContainsString("Ackroyd $version is the latest", $unforced->output);
+            } else {
+                self::assertSame(ExitCode::UPDATE_FAILED, $unforced->code, $unforced->errors);
+                self::assertStringContainsString("This is a development build ($version)", $unforced->errors);
+            }
+            clearstatcache();
+            self::assertSame($inode, fileinode($this->installed), 'unchanged without --force');
 
             $ran = $this->tool->run(['self-update', '--force', '--no-ansi'], $environment);
             self::assertSame(0, $ran->code, $ran->errors);
