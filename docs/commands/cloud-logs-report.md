@@ -35,6 +35,7 @@ ackroyd cloud:logs exception -e staging --since 1h
 | `-p, --project ID` | Cloud project ID. Defaults to the project in the current folder. |
 | `-e, --environment NAME` | Environment name. Defaults to the current branch. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `read` · [Exit codes and permissions](../automation.md)

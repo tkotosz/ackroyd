@@ -7,6 +7,18 @@ Choose a command below for examples, options and help interpreting the result.
 For a list in your terminal, run `ackroyd list --raw`. For help with a specific command,
 try `ackroyd help cloud:logs`.
 
+To see what a command would do, use `--pipeline`. For example, you can inspect the database
+checks without supplying SQL or connecting to an environment.
+
+```sh
+ackroyd cloud:db:query --pipeline
+```
+
+Read the steps in order. A ✗ marks a possible error and ⚡ marks a step that can throw an
+exception. The `answered:` line pairs each error with its handler. For example, a missing
+database goes to `ReportNoDatabase`. Use `--steps` during a real run to see which steps
+executed and how long each took.
+
 ## Cloud logs
 
 | Command | When to use it |

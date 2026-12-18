@@ -43,6 +43,7 @@ the full package and action name.
 | `--grep PATTERN` | Apply a case-insensitive PCRE expression to whole entries. Implies `--logs`. |
 | `--limit N` | Return the latest N activations. Default 20, range 1–200. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `read` · [Exit codes and permissions](../automation.md)

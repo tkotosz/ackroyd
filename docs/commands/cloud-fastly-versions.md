@@ -32,6 +32,7 @@ configuration on the environment. Code 11 indicates a Fastly API failure.
 | `-e, --environment NAME` | Environment name. Defaults to the current branch. |
 | `--limit N` | Show the latest N versions. Defaults to 10. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `read` · [Exit codes and permissions](../automation.md)

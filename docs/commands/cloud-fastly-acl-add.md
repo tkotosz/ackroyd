@@ -38,6 +38,7 @@ adding more entries.
 | `--comment TEXT` | Store a reason with the entry. Avoid secrets in the comment. |
 | `--allow-production` | Approve production access without a prompt. Required in production with `-n`. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `write` · [Exit codes and permissions](../automation.md)

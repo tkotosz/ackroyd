@@ -39,6 +39,7 @@ check the local port and SSH access, then try again without a fixed port.
 | `--show-login` | Print the username and password. |
 | `--allow-production` | Approve production access without a prompt. Required in production with `-n`. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `tunnel` · [Exit codes and permissions](../automation.md)

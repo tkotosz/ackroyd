@@ -31,6 +31,7 @@ This can interrupt clients connected to other environments.
 | --- | --- |
 | `--all` | Close every recorded tunnel. Use in place of an ID. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `tunnel` · [Exit codes and permissions](../automation.md)

@@ -38,6 +38,7 @@ For a failed cloud call, check `magento-cloud auth:info` and your project select
 | `-e, --environment NAME` | Environment name. Defaults to the current branch. |
 | `-I, --instance N` | Choose a Pro node by number (1, 2 or 3). Omit to include every node. |
 | `--format FORMAT` | Choose `text` (default), `csv` or `json` for Ackroyd’s output. |
+| `--pipeline` | Show the steps and error handlers without running the command. No arguments needed. |
 | `--steps` | Show progress on standard error. |
 
 **Command kind** — `read` · [Exit codes and permissions](../automation.md)
