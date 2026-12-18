@@ -51,6 +51,13 @@ Ackroyd checks for a newer release and verifies the download before replacing th
 If the update fails, check the message and permissions. You can repeat the verified
 installation from a fresh directory.
 
+Scroll right to follow the steps. The solid blue line carries results and the dashed red
+line leads to error handlers. Use `--steps` to see which steps ran.
+
 ```{container} pipeline
 ![The updater locates the archive, checks the latest version, downloads, verifies and replaces it. An up-to-date installation skips replacement.](pictures/update.png)
 ```
+
+## Command reference
+
+- [self-update](commands/self-update.md)

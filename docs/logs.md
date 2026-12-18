@@ -10,6 +10,9 @@ Each row groups a log across nodes and shows its total size, latest change and r
 Use `exception` for `var/log/exception.log` and `platform/error` for the platform error log.
 If the list fails, a missing local tool gives exit code 5 and a failed cloud call gives 6.
 
+Scroll right to follow the steps. The solid blue line carries results and the dashed red
+line leads to error handlers. Use `--steps` to see which steps ran.
+
 ```{container} pipeline
 ![ListEveryNode passes the files to ShowLogFiles. Missing tools and failed cloud calls have separate handlers.](pictures/logs.png)
 ```
@@ -41,3 +44,9 @@ ackroyd cloud:logs:report 1234567890 -e staging
 ```
 
 Review reports and logs for personal data and credentials before sharing them.
+
+## Command reference
+
+- [cloud:logs:list](commands/cloud-logs-list.md)
+- [cloud:logs](commands/cloud-logs.md)
+- [cloud:logs:report](commands/cloud-logs-report.md)

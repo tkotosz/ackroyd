@@ -30,6 +30,9 @@ file output or calls such as `GET_LOCK()` and `SLEEP()`.
 The diagram shows where local checks end. Only a statement that passes the checks and
 limit step reaches `RunReadOnly` on the node.
 
+Scroll right to follow the steps. The solid blue line carries results and the dashed red
+line leads to error handlers. Use `--steps` to see which steps ran.
+
 ```{container} pipeline
 ![ReadStatement, CheckOnlyReads, CheckClauses and LimitStatement precede RunReadOnly and ShowRows. Refusals bypass execution.](pictures/query.png)
 ```
@@ -43,3 +46,7 @@ PHP on the node uses PDO with multiple statements disabled. The database login s
 node. The transaction is read-only and rolled back. A replica can share the application’s
 write privileges, so replica selection alone offers no write protection.
 Treat printed rows as sensitive when redirecting output.
+
+## Command reference
+
+- [cloud:db:query](commands/cloud-db-query.md)

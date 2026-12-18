@@ -23,6 +23,9 @@ Without `--requests`, `mesh:logs` summarizes failures. The default window is 30 
 Use `--since` and `--until` within the past 30 days. Logs are sampled and exclude the latest
 minute, so an absent RayID does not prove a request never ran.
 
+Scroll right to follow the steps. The solid blue line carries results and the dashed red
+line leads to error handlers. Use `--steps` to see which steps ran.
+
 ```{container} pipeline
 ![FindMesh resolves the workspace before ShowRequest looks up the RayID. A missing request and an expired login take different paths.](pictures/mesh.png)
 ```
@@ -41,3 +44,10 @@ With `--errors`, it examines up to 1,000 recent activations. Narrow the search w
 
 Use `--logs` to read entries oldest first. `--grep` implies `--logs` and matches a
 case-insensitive PCRE pattern against whole entries, keeping stack traces together.
+
+## Command reference
+
+- [mesh:logs](commands/mesh-logs.md)
+- [mesh:logs:recent](commands/mesh-logs-recent.md)
+- [mesh:logs:request](commands/mesh-logs-request.md)
+- [appbuilder:logs](commands/appbuilder-logs.md)

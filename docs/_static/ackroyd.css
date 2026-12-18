@@ -1,0 +1,21 @@
+/* Keep the viewer's labels readable even on a phone. */
+.pipeline {
+    overflow-x: auto;
+    margin: 1rem 0;
+}
+.pipeline img {
+    display: block;
+    max-width: none;
+    width: auto;
+}
+
+/* Long command names must fit in the previous and next links on phones. */
+@media (max-width: 600px) {
+    .navigation-prev, .navigation-next, .page-info {
+        min-width: 0;
+    }
+    .page-info .title, article h1 {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+}

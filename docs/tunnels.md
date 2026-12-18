@@ -45,6 +45,17 @@ ackroyd cloud:tunnel:close 9e931ba5
 
 An unknown ID exits with 8. A failure to close a selected tunnel exits with 7.
 
+Scroll right to follow the steps. The solid blue line carries results and the dashed red
+line leads to error handlers. Use `--steps` to see which steps ran.
+
 ```{container} pipeline
 ![ChooseTunnels selects the target before CloseTunnels runs. Missing selections, unknown IDs and tunnel failures follow different paths.](pictures/tunnels.png)
 ```
+
+## Command reference
+
+- [cloud:proxy:run](commands/cloud-proxy-run.md)
+- [cloud:proxy:open](commands/cloud-proxy-open.md)
+- [cloud:rabbitmq:open](commands/cloud-rabbitmq-open.md)
+- [cloud:tunnel:list](commands/cloud-tunnel-list.md)
+- [cloud:tunnel:close](commands/cloud-tunnel-close.md)

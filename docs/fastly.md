@@ -17,6 +17,9 @@ Existing files there can be overwritten and unrelated files left behind.
 Ackroyd reads the credentials over SSH. If the environment has no Fastly configuration,
 the version listing stops before calling Fastly. A rejected token gives exit code 11.
 
+Scroll right to follow the steps. The solid blue line carries results and the dashed red
+line leads to error handlers. Use `--steps` to see which steps ran.
+
 ```{container} pipeline
 ![ReadFastlyCredentials precedes ShowVersions. The handlers distinguish missing configuration, Fastly errors and cloud failures.](pictures/fastly.png)
 ```
@@ -53,3 +56,12 @@ ackroyd cloud:fastly:purge -e staging --url https://shop.example.com/product --s
 
 A purge with `--all` sends traffic back to the origin while the cache refills.
 It cannot be combined with `--soft`. See [production confirmation](automation.md).
+
+## Command reference
+
+- [cloud:fastly:versions](commands/cloud-fastly-versions.md)
+- [cloud:fastly:vcl](commands/cloud-fastly-vcl.md)
+- [cloud:fastly:acl:list](commands/cloud-fastly-acl-list.md)
+- [cloud:fastly:acl:add](commands/cloud-fastly-acl-add.md)
+- [cloud:fastly:acl:remove](commands/cloud-fastly-acl-remove.md)
+- [cloud:fastly:purge](commands/cloud-fastly-purge.md)

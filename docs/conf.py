@@ -17,4 +17,4 @@ html_theme = 'shibuya'
 html_title = 'Ackroyd'
 
 html_static_path = ['_static']
-html_css_files = ['pipelines.css']
+html_css_files = ['ackroyd.css']
