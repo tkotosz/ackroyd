@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2e7d76d8ea1f93d3e15b5c24ea826381",
+    "content-hash": "faea1af4afc82eba3c75b382be4c253e",
     "packages": [
         {
             "name": "cuyz/valinor",
@@ -2088,6 +2088,199 @@
             },
             "time": "2026-11-28T17:47:43+00:00",
             "published-time": "2026-11-28T17:48:41+00:00"
+        },
+        {
+            "name": "opis/json-schema",
+            "version": "2.6.3",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/opis/json-schema.git",
+                "reference": "fa37275e1604aee00d2868a22c432302e4455751"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/opis/json-schema/zipball/fa37275e1604aee00d2868a22c432302e4455751",
+                "reference": "fa37275e1604aee00d2868a22c432302e4455751",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "opis/string": "^2.1",
+                "opis/uri": "^1.0",
+                "php": "^7.4 || ^8.0"
+            },
+            "require-dev": {
+                "ext-bcmath": "*",
+                "ext-intl": "*",
+                "phpunit/phpunit": "^9.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "2.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Opis\\JsonSchema\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "Apache-2.0"
+            ],
+            "authors": [
+                {
+                    "name": "Sorin Sarca",
+                    "email": "sarca_sorin@hotmail.com"
+                },
+                {
+                    "name": "Marius Sarca",
+                    "email": "marius.sarca@gmail.com"
+                }
+            ],
+            "description": "Json Schema Validator for PHP",
+            "homepage": "https://opis.io/json-schema",
+            "keywords": [
+                "json",
+                "json-schema",
+                "schema",
+                "validation",
+                "validator"
+            ],
+            "support": {
+                "issues": "https://github.com/opis/json-schema/issues",
+                "source": "https://github.com/opis/json-schema/tree/2.6.3"
+            },
+            "time": "2026-11-24T20:14:32+00:00",
+            "published-time": "2026-11-24T20:18:28+00:00"
+        },
+        {
+            "name": "opis/string",
+            "version": "2.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/opis/string.git",
+                "reference": "56523d2610f4bf77b7400644b4cadf578b157a11"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/opis/string/zipball/56523d2610f4bf77b7400644b4cadf578b157a11",
+                "reference": "56523d2610f4bf77b7400644b4cadf578b157a11",
+                "shasum": ""
+            },
+            "require": {
+                "ext-iconv": "*",
+                "ext-json": "*",
+                "php": "^7.4 || ^8.0"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^9.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "2.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Opis\\String\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "Apache-2.0"
+            ],
+            "authors": [
+                {
+                    "name": "Marius Sarca",
+                    "email": "marius.sarca@gmail.com"
+                },
+                {
+                    "name": "Sorin Sarca",
+                    "email": "sarca_sorin@hotmail.com"
+                }
+            ],
+            "description": "Multibyte strings as objects",
+            "homepage": "https://opis.io/string",
+            "keywords": [
+                "multi-byte",
+                "opis",
+                "string",
+                "string manipulation",
+                "utf-8"
+            ],
+            "support": {
+                "issues": "https://github.com/opis/string/issues",
+                "source": "https://github.com/opis/string/tree/2.2.0"
+            },
+            "time": "2026-11-24T21:41:01+00:00",
+            "published-time": "2026-11-24T21:46:44+00:00"
+        },
+        {
+            "name": "opis/uri",
+            "version": "1.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/opis/uri.git",
+                "reference": "d3d5d7fd43acb178d5dc16d2e1b18b2ab8235c47"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/opis/uri/zipball/d3d5d7fd43acb178d5dc16d2e1b18b2ab8235c47",
+                "reference": "d3d5d7fd43acb178d5dc16d2e1b18b2ab8235c47",
+                "shasum": ""
+            },
+            "require": {
+                "opis/string": "^2.0",
+                "php": "^7.4 || ^8.0"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^9"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "1.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Opis\\Uri\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "Apache-2.0"
+            ],
+            "authors": [
+                {
+                    "name": "Marius Sarca",
+                    "email": "marius.sarca@gmail.com"
+                },
+                {
+                    "name": "Sorin Sarca",
+                    "email": "sarca_sorin@hotmail.com"
+                }
+            ],
+            "description": "Build, parse and validate URIs and URI-templates",
+            "homepage": "https://opis.io",
+            "keywords": [
+                "URI Template",
+                "parse url",
+                "punycode",
+                "uri",
+                "uri components",
+                "url",
+                "validate uri"
+            ],
+            "support": {
+                "issues": "https://github.com/opis/uri/issues",
+                "source": "https://github.com/opis/uri/tree/1.2.0"
+            },
+            "time": "2026-11-24T20:01:02+00:00",
+            "published-time": "2026-11-24T20:08:31+00:00"
         },
         {
             "name": "phar-io/manifest",
@@ -4644,6 +4837,112 @@
             },
             "time": "2026-12-12T09:14:06+00:00",
             "published-time": "2026-12-12T09:14:16+00:00"
+        },
+        {
+            "name": "tkotosz/turnout-schemas",
+            "version": "0.3.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/tkotosz/turnout-schemas.git",
+                "reference": "01a600479ca2c3fc22299ec76e95777324068f29"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/tkotosz/turnout-schemas/zipball/01a600479ca2c3fc22299ec76e95777324068f29",
+                "reference": "01a600479ca2c3fc22299ec76e95777324068f29",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.4"
+            },
+            "require-dev": {
+                "opis/json-schema": "^2.6",
+                "phpstan/phpstan": "^2.4",
+                "phpunit/phpunit": "^13.5",
+                "slevomat/coding-standard": "^8.32",
+                "squizlabs/php_codesniffer": "^4.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Turnout\\Schemas\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "JSON Schemas of Turnout's documents: a pipeline (turnout.pipeline/1) and a run of it (turnout.trace/1)",
+            "keywords": [
+                "json-schema",
+                "pipeline",
+                "railway-oriented programming",
+                "trace"
+            ],
+            "support": {
+                "issues": "https://github.com/tkotosz/turnout-schemas/issues",
+                "source": "https://github.com/tkotosz/turnout-schemas/tree/0.3.0"
+            },
+            "time": "2026-12-16T16:19:17+00:00",
+            "published-time": "2026-12-16T16:19:28+00:00"
+        },
+        {
+            "name": "tkotosz/turnout-viewer",
+            "version": "0.10.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/tkotosz/turnout-viewer.git",
+                "reference": "6cf19b9bfa06276f76aac4793993ef7be4071b0b"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/tkotosz/turnout-viewer/zipball/6cf19b9bfa06276f76aac4793993ef7be4071b0b",
+                "reference": "6cf19b9bfa06276f76aac4793993ef7be4071b0b",
+                "shasum": ""
+            },
+            "require": {
+                "opis/json-schema": "^2.6",
+                "php": ">=8.4",
+                "thecodingmachine/safe": "^3.5",
+                "tkotosz/turnout-schemas": "^0.3"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.4",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.1",
+                "phpstan/phpstan-strict-rules": "^2.1",
+                "phpunit/phpunit": "^13.5",
+                "slevomat/coding-standard": "^8.32",
+                "squizlabs/php_codesniffer": "^4.0",
+                "thecodingmachine/phpstan-safe-rule": "^1.5"
+            },
+            "bin": [
+                "bin/turnout-viewer"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Turnout\\Viewer\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "A read-only viewer for Turnout's typed two-track pipelines: each drawn as a railway, its recorded runs replayed on it",
+            "keywords": [
+                "Viewer",
+                "pipeline",
+                "railway-oriented-programming",
+                "tracing",
+                "turnout"
+            ],
+            "support": {
+                "issues": "https://github.com/tkotosz/turnout-viewer/issues",
+                "source": "https://github.com/tkotosz/turnout-viewer/tree/0.10.0"
+            },
+            "time": "2026-12-16T21:04:13+00:00",
+            "published-time": "2026-12-16T21:04:21+00:00"
         }
     ],
     "aliases": [],

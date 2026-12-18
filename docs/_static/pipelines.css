@@ -1,0 +1,10 @@
+/* Keep the viewer's labels readable even on a phone. */
+.pipeline {
+    overflow-x: auto;
+    margin: 1rem 0;
+}
+.pipeline img {
+    display: block;
+    max-width: none;
+    width: auto;
+}

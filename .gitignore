@@ -3,3 +3,5 @@ build/
 .phpunit.cache/
 # mutants of the self-update can write a downloaded phar here
 /*.phar
+
+/docs/_build/
