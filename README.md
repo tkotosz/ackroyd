@@ -2,6 +2,7 @@
 
 [![License](https://img.shields.io/github/license/tkotosz/ackroyd)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/tkotosz/ackroyd)](https://github.com/tkotosz/ackroyd/releases/latest)
+[![Documentation](https://readthedocs.org/projects/ackroyd/badge/?version=latest)](https://ackroyd.readthedocs.io/en/latest/)
 [![CI](https://github.com/tkotosz/ackroyd/actions/workflows/ci.yml/badge.svg)](https://github.com/tkotosz/ackroyd/actions/workflows/ci.yml)
 
 Ackroyd is a command-line toolkit for developers and AI agents working with Adobe Commerce on
@@ -13,7 +14,7 @@ Ackroyd uses your existing logins. It keeps service credentials in memory for th
 Only `cloud:rabbitmq:open --show-login` prints a service login. Logs and query results can contain
 sensitive information, so check them before sharing.
 
-[Command reference and guides](docs/index.md) include examples and command diagrams.
+The [command reference](https://ackroyd.readthedocs.io/en/latest/) includes examples, options and troubleshooting guides.
 [COMMANDS.md](COMMANDS.md) records how each command was tested.
 
 Ackroyd is an independent project. Adobe does not make or endorse it. Adobe and Adobe Commerce are
