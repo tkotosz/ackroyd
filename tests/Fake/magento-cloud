@@ -21,7 +21,10 @@
 // `ssh -- <command>` runs locally in that node's folder of FAKE_NODES
 // (`<environment>/<instance>/home` as HOME, `?/log` as FAKE_ROOT), in UTC, with FAKE_AWK_DIR
 // first on the PATH when set, except a follow (`tail -n 0 -F`) for the project "nofollow", whose
-// connection is closed.
+// connection is closed. `activity:list` gives four made-up deploys of an environment (none on
+// "nodeploys", 120 on "many"), `activity:get` and `activity:log` each one's properties and log
+// (without an id, the latest; "noget01" can't be read, nor "nolog01"'s log; "empty001"'s log is
+// empty, "long0001"'s 150 lines); another id is not found.
 // Anything else is an error, so a test notices a call it didn't expect.
 
 $args = array_slice($argv, 1);
@@ -184,6 +187,120 @@ if (($args[0] ?? '') === 'ssh' && in_array('--pipe', $args, true)) {
     $environment = $option('-e') ?? 'main';
     $instance = $option('-I');
     echo ($instance === null ? '' : "$instance.") . "abcdefghijk12-$environment-xyz1234--mymagento@ssh.example.magento.cloud\n";
+    exit(0);
+}
+
+// the activity types of a deploy, as Ackroyd asks for them
+$types = 'environment.push,environment.redeploy,environment.merge,environment.synchronize,environment.activate,'
+    . 'environment.branch,environment.restore,environment.variable.%';
+if (($args[0] ?? '') === 'activity:list') {
+    // the deploys of an environment, the latest first, as Ackroyd asks for them; none on "nodeploys"
+    $columns = 'id,created,completed,type,state,result,time_build,time_deploy,description';
+    if ($option('--columns') !== $columns || $option('--type') !== $types || $option('--format') !== 'csv'
+        || !in_array('--no-header', $args, true)) {
+        fwrite(STDERR, 'fake magento-cloud: unexpected activity:list ' . implode(' ', $args) . "\n");
+        exit(2);
+    }
+    $deploys = match ($option('-e')) {
+        'nodeploys' => [],
+        // more than a page: the first with a build of a minute and a deploy of an hour
+        'many' => [
+            ['many0001', '2026-12-15T10:00:00+00:00', '2026-12-15T11:01:00+00:00', 'environment.push', 'complete', 'success', '60', '3600', 'Made Up pushed to Staging'],
+            ...array_map(
+                static fn (int $n): array => [sprintf('many%04d', $n), '2026-12-14T10:00:00+00:00', '2026-12-14T10:05:00+00:00', 'environment.push', 'complete', 'success', '1', '1', 'Made Up pushed to Staging'],
+                range(2, 120),
+            ),
+        ],
+        default => [
+            ['running1', '2026-12-15T10:30:00+00:00', '', 'environment.push', 'in_progress', '', '12.4', '', 'Made Up pushed to Staging'],
+            ['failed01', '2026-12-15T10:00:00+00:00', '2026-12-15T10:00:30+00:00', 'environment.push', 'complete', 'failure', '24.267', '', 'Made Up pushed to Staging'],
+            ['variable1', '2026-12-14T09:00:00+01:00', '2026-12-14T09:01:00+01:00', 'environment.variable.update', 'complete', 'success', '0.6', "33.5", "Made Up updated variable\nenv:MADE_UP, \"quoted\" of environment\nStaging"],
+            ['pushed01', '2026-12-13T08:00:00+00:00', '2026-12-13T08:10:00+00:00', 'environment.push', 'complete', 'success', '488.647', '109.5', 'Made Up pushed to Staging'],
+        ],
+    };
+    if ($option('--result') !== null) {
+        $deploys = array_values(array_filter($deploys, static fn (array $deploy): bool => $deploy[5] === $option('--result')));
+    }
+    $quoted = static fn (string $value): string => preg_match('/[",\n]/', $value) === 1
+        ? '"' . str_replace('"', '""', $value) . '"'
+        : $value;
+    foreach (array_slice($deploys, 0, (int) $option('--limit')) as $deploy) {
+        echo implode(',', array_map($quoted, $deploy)), "\r\n";
+    }
+    exit(0);
+}
+if (($args[0] ?? '') === 'activity:get') {
+    if ($option('-p') === null || $option('-e') === null) {
+        fwrite(STDERR, "fake magento-cloud: activity:get without -p and -e\n");
+        exit(2);
+    }
+    // an activity's properties, as `--format csv --no-header` prints them
+    $parameters = static fn (string $old, string $new): string => "user: made-up-user\nenvironment: staging\n"
+        . ($old === '' ? '' : "old_commit: $old\n") . ($new === '' ? '' : "new_commit: $new\n") . "resources:\n    init: parent";
+    // without an id, the latest of the types asked for: none on "nodeploys"
+    $id = $args[1] ?? '';
+    if ($option('--type') !== null) {
+        if ($option('--type') !== $types) {
+            fwrite(STDERR, 'fake magento-cloud: unexpected activity:get ' . implode(' ', $args) . "\n");
+            exit(2);
+        }
+        if ($option('-e') === 'nodeploys') {
+            fwrite(STDERR, "No activities found\n");
+            exit(1);
+        }
+        $id = 'running1';
+    }
+    if ($id === 'noget01') {
+        fwrite(STDERR, $box('RuntimeException', 'Made-up failure reading the activity.'));
+        exit(1);
+    }
+    $properties = match ($id) {
+        'failed01' => ['environment.push', 'complete', 'failure', 'error', '2026-12-15T10:00:00+00:00', '2026-12-15T10:00:30+00:00',
+            $parameters('1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')],
+        'running1' => ['environment.push', 'in_progress', '', '', '2026-12-15T10:30:00+00:00', '',
+            $parameters('2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')],
+        'variable1' => ['environment.variable.update', 'complete', 'success', '', '2026-12-14T08:00:00+00:00', '2026-12-14T08:01:00+00:00',
+            $parameters('', '')],
+        'pushed01', 'nolog01', 'long0001', 'empty001' => ['environment.push', 'complete', 'success', '', '2026-12-13T08:00:00+00:00', '2026-12-13T08:10:00+00:00',
+            $parameters('', '3333333ccccccccccccccccccccccccccccccccc')],
+        default => null,
+    };
+    if ($properties === null) {
+        fwrite(STDERR, $box('InvalidArgumentException', "Activity not found: \"$id\""));
+        exit(1);
+    }
+    [$type, $state, $result, $reason, $created, $completed, $parameterLines] = $properties;
+    $rows = [
+        ['id', $id], ['created_at', $created], ['type', $type], ['parameters', $parameterLines],
+        ['state', $state], ['result', $result], ['failure_reason', $reason], ['completed_at', $completed],
+        ['description', '<user data-id="made-up-user">Made Up</user> pushed to <environment data-id="staging">Staging</environment>'],
+        ['text', $type === 'environment.variable.update' ? "Made Up updated variable env:MADE_UP of\nenvironment Staging" : 'Made Up pushed to Staging'],
+    ];
+    foreach ($rows as [$name, $value]) {
+        echo $name, ',', preg_match('/[",\n]/', $value) === 1 ? '"' . str_replace('"', '""', $value) . '"' : $value, "\n";
+    }
+    exit(0);
+}
+if (($args[0] ?? '') === 'activity:log' && $option('--refresh') === '0') {
+    if ($option('-p') === null || $option('-e') === null) {
+        fwrite(STDERR, "fake magento-cloud: activity:log without -p and -e\n");
+        exit(2);
+    }
+    // an activity's log on the output, what it is on the error output; "nolog01"'s log can't be read
+    if (($args[1] ?? '') === 'nolog01') {
+        fwrite(STDERR, $box('RuntimeException', 'Made-up failure reading the log.'));
+        exit(1);
+    }
+    fwrite(STDERR, "Activity ID: {$args[1]}\nType: environment.push\n");
+    echo match ($args[1] ?? '') {
+        'failed01' => "Building application 'mymagento'\n  Running composer audit\n  Found 1 security advisory\n"
+            . "E: Error building project: Step failed with status code 1.\n\nE: Error: Unable to build application, aborting.\n",
+        'pushed01' => "Building application 'mymagento'\nDeploying applications\n",
+        'running1' => "Building application 'mymagento'\n",
+        'long0001' => implode('', array_map(static fn (int $n): string => "line $n\n", range(1, 150))),
+        'variable1' => "Redeploying environment staging\n",
+        default => '',
+    };
     exit(0);
 }
 

@@ -6,6 +6,8 @@ namespace Ackroyd;
 
 use Ackroyd\AppBuilder\Logs\ShowActivationsCommand;
 use Ackroyd\Cloud\Db\Query\QueryCommand;
+use Ackroyd\Cloud\Deploys\ListDeploysCommand;
+use Ackroyd\Cloud\Deploys\ShowDeployLogCommand;
 use Ackroyd\Cloud\Fastly\AclAdd\AddAclEntryCommand;
 use Ackroyd\Cloud\Fastly\AclList\ListAclCommand;
 use Ackroyd\Cloud\Fastly\AclRemove\RemoveAclEntryCommand;
@@ -49,6 +51,8 @@ final readonly class Cli implements Commands
             ShowLogsCommand::class,
             ListLogsCommand::class,
             ShowReportCommand::class,
+            ListDeploysCommand::class,
+            ShowDeployLogCommand::class,
             ShowMeshLogsCommand::class,
             ShowRequestCommand::class,
             ShowRecentCommand::class,

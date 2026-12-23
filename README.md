@@ -70,6 +70,8 @@ and branch.
 | `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log, several, or every Magento one when none is named, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
 | `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them: size, last change, rotated files |
 | `cloud:logs:report` | read | An error report from whichever node has it: message, fields and trace |
+| `cloud:deploys` | read | An environment's latest deploys (pushes, redeploys, variable changes): when, result, build and deploy time; `--failed` |
+| `cloud:deploys:log` | read | A deploy's log (the latest's when no id is given): its last lines, result, time and commits |
 | `mesh:logs` | read | Summarize failed source calls, errors and operations in the last 30 minutes. Use `--since` and `--until` within the last 30 days, or `--requests` for individual failures. Logs stay in memory |
 | `mesh:logs:request` | read | One API Mesh request by its RayID: its calls to the sources (status, time, `x-request-id`) and its errors |
 | `mesh:logs:recent` | read | API Mesh's recent requests: RayID, time, status, level |

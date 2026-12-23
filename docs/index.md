@@ -26,6 +26,12 @@ executed and how long each took.
 | [cloud:logs:list](commands/cloud-logs-list.md) | Find the log names available on an environment and how far back their rotated files go. |
 | [cloud:logs](commands/cloud-logs.md) | Search logs across nodes (every Magento log when none is named), count matches or watch new entries arrive. |
 | [cloud:logs:report](commands/cloud-logs-report.md) | Look up the error log record number shown on a storefront error page. |
+## Deploys
+
+| Command | When to use it |
+| --- | --- |
+| [cloud:deploys](commands/cloud-deploys.md) | Check when an environment was last deployed, what it was and whether it failed. |
+| [cloud:deploys:log](commands/cloud-deploys-log.md) | Read why a deploy failed: the end of its log, its result and its commits. |
 ## Database
 
 | Command | When to use it |
@@ -95,6 +101,15 @@ install
 commands/cloud-logs-list
 commands/cloud-logs
 commands/cloud-logs-report
+```
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+:caption: Deploys
+
+commands/cloud-deploys
+commands/cloud-deploys-log
 ```
 
 ```{toctree}
