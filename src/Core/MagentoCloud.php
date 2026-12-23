@@ -13,12 +13,25 @@ use Tkotosz\NoThrow\NoThrow;
 
 /**
  * The official `magento-cloud` command line, run for what Ackroyd borrows from it: its login, an
- * environment's SSH address, its SSH certificate. Run without a shell, its arguments as a list;
- * the binary found on the PATH, or named by `ACKROYD_MAGENTO_CLOUD` (the tests name a fake).
+ * environment's SSH address, its SSH certificate, its activities (deploys) and their logs. Run
+ * without a shell, its arguments as a list; the binary found on the PATH, or named by
+ * `ACKROYD_MAGENTO_CLOUD` (the tests name a fake).
  */
 final readonly class MagentoCloud
 {
     public const string SETTING = 'ACKROYD_MAGENTO_CLOUD';
+    /** The columns `activities()` asks `activity:list` for, in this order. */
+    public const array ACTIVITY_COLUMNS = [
+        'id',
+        'created',
+        'completed',
+        'type',
+        'state',
+        'result',
+        'time_build',
+        'time_deploy',
+        'description',
+    ];
 
     #[NoThrow]
     public function __construct(private string $binary, private float $timeout = 120.0)
@@ -156,6 +169,100 @@ final readonly class MagentoCloud
         }
 
         return is_string($ran) ? rtrim($ran, "\r\n") : $ran;
+    }
+
+    /**
+     * An environment's activities of the given types, the latest first (`activity:list`): each one
+     * its columns, named as `activity:list` names them (ACTIVITY_COLUMNS); a value it wrapped over
+     * lines joined again with spaces. Only those with that result (`success`, `failure`) when one
+     * is given. None is an empty list, where `activity:list` fails saying "No activities found".
+     * Activities are the environment's: the target's instance is left out.
+     *
+     * @param list<string> $types `environment.push`, or with a wildcard `environment.variable.%`
+     * @return list<array<string, string>>|CloudCallFailed|ToolMissing
+     */
+    public function activities(
+        Target $target,
+        array $types,
+        int $limit,
+        ?string $result = null,
+    ): array|CloudCallFailed|ToolMissing {
+        $environment = new Target($target->project, $target->environment);
+        $ran = $this->run([
+            'activity:list',
+            '--type',
+            implode(',', $types),
+            '--limit',
+            "$limit",
+            ...($result === null ? [] : ['--result', $result]),
+            '--format',
+            'csv',
+            '--columns',
+            implode(',', self::ACTIVITY_COLUMNS),
+            '--no-header',
+            '--no-interaction',
+            ...$environment->options(),
+        ]);
+        if ($ran instanceof CloudCallFailed && str_contains($ran->said, 'No activities found')) {
+            return [];
+        }
+        if (!is_string($ran)) {
+            return $ran;
+        }
+        $activities = [];
+        foreach (Csv::rows($ran) as $values) {
+            if (count($values) === count(self::ACTIVITY_COLUMNS)) {
+                $activities[] = array_combine(
+                    self::ACTIVITY_COLUMNS,
+                    array_map(static fn (string $value): string => str_replace("\n", ' ', $value), $values),
+                );
+            }
+        }
+
+        return $activities;
+    }
+
+    /**
+     * One activity's properties (`activity:get <id>`), by name (`id`, `type`, `result`,
+     * `parameters`, …), each as it printed it: a structured one (`parameters`, `timings`) as YAML
+     * lines. Without an id, the environment's latest activity of the given types.
+     *
+     * @param list<string> $types `environment.push`, or with a wildcard `environment.variable.%`
+     * @return array<string, string>|CloudCallFailed|ToolMissing
+     */
+    public function activity(Target $target, ?string $id, array $types = []): array|CloudCallFailed|ToolMissing
+    {
+        $environment = new Target($target->project, $target->environment);
+        $ran = $this->run([
+            'activity:get',
+            ...($id === null ? ['--type', implode(',', $types)] : [$id]),
+            '--format',
+            'csv',
+            '--no-header',
+            '--no-interaction',
+            ...$environment->options(),
+        ]);
+        if (!is_string($ran)) {
+            return $ran;
+        }
+        $properties = [];
+        foreach (Csv::rows($ran) as $values) {
+            if (count($values) === 2) {
+                $properties[$values[0]] = $values[1];
+            }
+        }
+
+        return $properties;
+    }
+
+    /** One activity's log (`activity:log <id>`), as far as it has come: never waited for. */
+    public function activityLog(Target $target, string $id): string|CloudCallFailed|ToolMissing
+    {
+        $environment = new Target($target->project, $target->environment);
+
+        return $this->run(
+            ['activity:log', $id, '--refresh', '0', '--no-interaction', ...$environment->options()],
+        );
     }
 
     /**
