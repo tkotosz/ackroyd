@@ -294,6 +294,110 @@ final class LogsCommandsTest extends TestCase
         );
     }
 
+    #[DataProvider('awks')]
+    public function testUntilKeepsTheEntriesUpToItsTime(string $awk): void
+    {
+        $this->use($awk);
+
+        self::assertEquals(
+            Outcome::text(
+                "3| [2026-12-15T10:00:01.000000+00:00] main.DEBUG: debug on three, won't stop [] []",
+                '1| [2026-12-15T10:00:01.100000+00:00] main.INFO: first on one [] []',
+                '2| [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []',
+            )->with(Tone::Note, 'system from 3 nodes: the last 3 of 3 entries that matched.'),
+            $this->logs(new ShowLogsInput(['system'], until: '2026-12-15 10:00:02')),
+        );
+        self::assertSame(
+            ['2| [2026-12-15T10:00:02.000000+00:00] main.INFO: second on two [] []'],
+            $this->lines(new ShowLogsInput(['system'], since: '2026-12-15T10:00:02', until: '2026-12-15T10:00:02')),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testAPhpFpmLogsLinesAreEntriesWithTheirTimeAndLevel(string $awk): void
+    {
+        $this->use($awk);
+        $this->file('integration/1/log/app.log', <<<'LOG'
+            [15-Dec-2026 10:00:01] NOTICE: fpm is running, pid 200
+            NOTICE: the log buffer is full (1024). The access log request has been truncated.
+            [15-Dec-2026 10:00:05] WARNING: [pool web] child 7 exited on signal 9 (SIGKILL) after 66.2 seconds
+            NOTICE: the log buffer is full (1024). The access log request has been truncated.
+
+            LOG);
+        $killed = '[15-Dec-2026 10:00:05] WARNING: [pool web] child 7 exited on signal 9 (SIGKILL) after 66.2 seconds';
+        $full = 'NOTICE: the log buffer is full (1024). The access log request has been truncated.';
+
+        self::assertEquals(
+            Outcome::text($killed, $full)
+                ->with(Tone::Note, 'platform/app from one node: the last 2 of 4 entries.'),
+            $this->logs(new ShowLogsInput(['platform/app'], environment: 'integration', lines: 2)),
+        );
+        self::assertSame(
+            [$killed, $full],
+            $this->lines(new ShowLogsInput(['platform/app'], environment: 'integration', since: '2026-12-15 10:00:02')),
+        );
+        self::assertSame(
+            [$killed],
+            $this->lines(new ShowLogsInput(['platform/app'], environment: 'integration', level: 'warning')),
+        );
+        self::assertSame(
+            [$killed],
+            $this->lines(new ShowLogsInput(['platform/app'], environment: 'integration', grep: 'signal 9')),
+        );
+        self::assertSame(
+            ['[15-Dec-2026 10:00:01] NOTICE: fpm is running, pid 200', $full],
+            $this->lines(new ShowLogsInput(['platform/app'], environment: 'integration', until: '2026-12-15 10:00:04')),
+        );
+    }
+
+    #[DataProvider('awks')]
+    public function testCountGivesTheEntriesThatMatchedAnHourOrAMinute(string $awk): void
+    {
+        $this->use($awk);
+        $this->file('integration/1/home/var/log/hours.log', <<<'LOG'
+            no time here
+            [2026-12-15T09:00:10+00:00] main.INFO: one [] []
+            [2026-12-15T09:00:50+00:00] main.INFO: two [] []
+            [2026-12-15T09:01:00+00:00] main.INFO: three [] []
+            [2026-12-15T10:30:00+00:00] main.INFO: four [] []
+
+            LOG);
+
+        self::assertEquals(
+            Outcome::table(Table::of([
+                ['hour' => '2026-12-15 09:00', 'entries' => 3],
+                ['hour' => '2026-12-15 10:00', 'entries' => 1],
+                ['hour' => '(no time)', 'entries' => 1],
+            ]))->with(Tone::Note, 'hours on one node: 5 entries, on 3 hours.', self::CURRENT),
+            $this->logs(new ShowLogsInput(['hours'], environment: 'integration', count: true, per: 'hour')),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([
+                ['minute' => '2026-12-15 09:00', 'entries' => 2],
+                ['minute' => '2026-12-15 09:01', 'entries' => 1],
+            ]))->with(Tone::Note, 'hours on one node: 3 entries matched, on 2 minutes.'),
+            $this->logs(new ShowLogsInput(
+                ['hours'],
+                environment: 'integration',
+                since: '2026-12-15 09:00',
+                until: '2026-12-15 09:59',
+                count: true,
+                per: 'MINUTE',
+            )),
+        );
+        self::assertEquals(
+            Outcome::table(Table::of([['minute' => '2026-12-15 10:30', 'entries' => 1]]))
+                ->with(Tone::Note, 'hours on one node: 1 entry matched, on 1 minute.'),
+            $this->logs(new ShowLogsInput(
+                ['hours'],
+                environment: 'integration',
+                since: '2026-12-15 10:00',
+                count: true,
+                per: 'minute',
+            )),
+        );
+    }
+
     private const string CURRENT = 'Only the current files were counted: --since (7d, 2026-12-01) reaches back '
         . 'into the rotated ones.';
 
@@ -441,6 +545,26 @@ final class LogsCommandsTest extends TestCase
             new ShowLogsInput(['system'], count: true, follow: true),
             ['count' => 'not with --follow: counts are of what is there'],
         ];
+        yield 'an end that is no time' => [
+            new ShowLogsInput(['system'], until: 'tomorrow'),
+            ['until' => CheckLogOptions::TIME],
+        ];
+        yield 'an end before the start' => [
+            new ShowLogsInput(['system'], since: '2026-12-15 10:00', until: '2026-12-15 09:59'),
+            ['until' => 'not before --since'],
+        ];
+        yield 'an end to a follow' => [
+            new ShowLogsInput(['system'], until: '1h', follow: true),
+            ['until' => 'not with --follow: a follow has no end'],
+        ];
+        yield 'counting a week' => [
+            new ShowLogsInput(['system'], count: true, per: 'week'),
+            ['per' => 'day, hour, minute'],
+        ];
+        yield 'a period without counting' => [
+            new ShowLogsInput(['system'], per: 'hour'),
+            ['per' => 'only with --count'],
+        ];
     }
 
     /** @param array<string, string> $problems */
@@ -452,9 +576,11 @@ final class LogsCommandsTest extends TestCase
             $input->logs,
             'missing',
             since: $input->since,
+            until: $input->until,
             level: $input->level,
             lines: $input->lines,
             count: $input->count,
+            per: $input->per,
             follow: $input->follow,
         );
 
@@ -834,9 +960,11 @@ final class LogsCommandsTest extends TestCase
             $input->instance,
             $input->grep,
             $input->since,
+            $input->until,
             $input->level,
             $input->lines,
             $input->count,
+            $input->per,
             $input->follow,
         );
 

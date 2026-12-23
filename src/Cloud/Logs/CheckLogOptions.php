@@ -12,12 +12,15 @@ use Tkotosz\NoThrow\NoThrow;
  * The command line checked before anything is asked: each log is a name (`exception`),
  * `platform/<name>`, or a `.log` file under Magento's `var/log/` or the platform's `/var/log/`,
  * nothing else (no `..`): a log, never `app/etc/env.php` or a token file; none is every Magento
- * log, but those are too many to follow. `--since` is a time or how long ago; `--level` a level;
- * `--lines` at least 1; `--count` not with `--follow`.
+ * log, but those are too many to follow. `--since` and `--until` are a time or how long ago,
+ * `--until` not before `--since` nor with `--follow`; `--level` a level; `--lines` at least 1;
+ * `--count` not with `--follow`; `--per` a period, only with `--count`.
  */
 final readonly class CheckLogOptions
 {
     public const array LEVELS = ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'];
+    public const array PERIODS = ['day', 'hour', 'minute'];
+    public const string TIME = 'a time, UTC (2026-12-14 08:00) or how long ago (90m, 2h, 1d)';
     public const string LOG_FORMS = 'a name (exception), platform/<name> (platform/access), or a .log file under '
         . 'var/log/ or /var/log/';
     public const string FOLLOW_NAMED = 'with the logs to follow named: every Magento log is too many '
@@ -43,7 +46,15 @@ final readonly class CheckLogOptions
         }
         $since = $input->since === null ? null : $this->since->parse($input->since);
         if ($input->since !== null && $since === null) {
-            $problems['since'] = 'a time, UTC (2026-12-14 08:00) or how long ago (90m, 2h, 1d)';
+            $problems['since'] = self::TIME;
+        }
+        $until = $input->until === null ? null : $this->since->parse($input->until);
+        if ($input->until !== null && $until === null) {
+            $problems['until'] = self::TIME;
+        } elseif ($until !== null && $input->follow) {
+            $problems['until'] = 'not with --follow: a follow has no end';
+        } elseif ($since !== null && $until !== null && $until < $since) {
+            $problems['until'] = 'not before --since';
         }
         $level = $input->level === null ? null : strtolower($input->level);
         if ($level !== null && !in_array($level, self::LEVELS, true)) {
@@ -54,6 +65,12 @@ final readonly class CheckLogOptions
         }
         if ($input->count && $input->follow) {
             $problems['count'] = 'not with --follow: counts are of what is there';
+        }
+        $per = $input->per === null ? null : strtolower($input->per);
+        if ($per !== null && !in_array($per, self::PERIODS, true)) {
+            $problems['per'] = implode(', ', self::PERIODS);
+        } elseif ($per !== null && !$input->count) {
+            $problems['per'] = 'only with --count';
         }
 
         return $problems !== []
@@ -67,6 +84,8 @@ final readonly class CheckLogOptions
                 $input->lines,
                 $input->follow,
                 $input->count,
+                $until,
+                $per ?? 'day',
             );
     }
 

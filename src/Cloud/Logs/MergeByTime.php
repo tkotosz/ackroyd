@@ -10,9 +10,10 @@ use Turnout\Console\Table;
  * The nodes' entries merged by their time (an entry's lines kept together, the nodes' and logs'
  * order kept for the same time; one several logs of a node have, shown once), the last `--lines`
  * of them as lines, each prefixed with its node when more than one was read and its log (or logs)
- * when more than one was (or every Magento log); or, with `--count`, how many matched a day, every
- * node together (a column per log when more than one was read: with every Magento log, each that
- * had a match). How many matched, and the nodes without a log, said beside them.
+ * when more than one was (or every Magento log); or, with `--count`, how many matched a day (an
+ * hour, a minute: `--per`), every node together (a column per log when more than one was read:
+ * with every Magento log, each that had a match). How many matched, and the nodes without a log,
+ * said beside them.
  */
 final readonly class MergeByTime
 {
@@ -26,7 +27,7 @@ final readonly class MergeByTime
         $request = $logs->request;
         $entries = [];
         $matched = 0;
-        $days = [];
+        $periods = [];
         /** @var array<string, list<string>> $missing the nodes without each log */
         $missing = [];
         $nodes = [];
@@ -34,15 +35,16 @@ final readonly class MergeByTime
             $nodes[$log->node] = true;
             array_push($entries, ...$log->entries);
             $matched += $log->matched;
-            foreach ($log->days as $day => $count) {
-                $days[$day][$log->log] = ($days[$day][$log->log] ?? 0) + $count;
+            foreach ($log->periods as $period => $count) {
+                $periods[$period][$log->log] = ($periods[$period][$log->log] ?? 0) + $count;
             }
             if ($log->missing !== null) {
                 $missing[$log->log][] = $log->node;
             }
         }
         $read = count($nodes) === 1 ? 'one node' : count($nodes) . ' nodes';
-        $filtered = $request->grep !== null || $request->level !== null || $request->since !== null;
+        $filtered = $request->grep !== null || $request->level !== null || $request->since !== null
+            || $request->until !== null;
         $warnings = [];
         foreach ($request->logs as $name) {
             $without = $missing[$name] ?? [];
@@ -65,7 +67,7 @@ final readonly class MergeByTime
             count($request->logs) !== 1,
         );
         if ($request->count) {
-            return self::counted($merged, $days, $matched, $read, $filtered);
+            return self::counted($merged, $periods, $matched, $read, $filtered);
         }
         $once = self::once($entries);
         usort($once, static fn (LogEntry $a, LogEntry $b): int => $a->time <=> $b->time);
@@ -128,30 +130,36 @@ final readonly class MergeByTime
     }
 
     /**
-     * The entries a day as a table, oldest day first (entries without a time last).
+     * The entries a period (day, hour or minute) as a table, the oldest first (entries without a time
+     * last); an hour shown as `2026-12-15 09:00`, a minute as `2026-12-15 09:05`.
      *
-     * @param array<string, array<string, int>> $days
+     * @param array<string, array<string, int>> $periods
      */
     private static function counted(
         MergedLog $merged,
-        array $days,
+        array $periods,
         int $matched,
         string $read,
         bool $filtered,
     ): MergedLog {
         $request = $merged->request;
-        uksort($days, static fn (string $a, string $b): int => [$a === '', $a] <=> [$b === '', $b]);
+        uksort($periods, static fn (string $a, string $b): int => [$a === '', $a] <=> [$b === '', $b]);
+        $per = $request->per;
         $names = $request->logs;
         if ($names === []) {
-            foreach ($days as $byLog) {
+            foreach ($periods as $byLog) {
                 array_push($names, ...array_keys($byLog));
             }
             $names = array_unique($names);
             sort($names);
         }
         $rows = [];
-        foreach ($days as $day => $byLog) {
-            $row = ['day' => $day === '' ? '(no time)' : $day];
+        foreach ($periods as $period => $byLog) {
+            $row = [$per => match (true) {
+                $period === '' => '(no time)',
+                $per === 'hour' => str_replace('T', ' ', $period) . ':00',
+                default => str_replace('T', ' ', $period),
+            }];
             if ($merged->byLog) {
                 foreach ($names as $name) {
                     $row[$name] = $byLog[$name] ?? 0;
@@ -159,7 +167,7 @@ final readonly class MergeByTime
             }
             $rows[] = $row + ['entries' => array_sum($byLog)];
         }
-        $columns = ['day', ...($merged->byLog ? $names : []), 'entries'];
+        $columns = [$per, ...($merged->byLog ? $names : []), 'entries'];
         $note = $matched === 0 ? $merged->note : [sprintf(
             '%s on %s: %d %s%s, on %d %s.',
             $request->named(),
@@ -168,7 +176,7 @@ final readonly class MergeByTime
             $matched === 1 ? 'entry' : 'entries',
             $filtered ? ' matched' : '',
             count($rows),
-            count($rows) === 1 ? 'day' : 'days',
+            count($rows) === 1 ? $per : "{$per}s",
         )];
         if ($matched > 0 && $request->logs === []) {
             $note[] = self::COUNTED_IN_EACH;
