@@ -46,7 +46,7 @@ final class NodeLogTest extends TestCase
 
         self::assertSame(0, $log->matched);
         self::assertSame([], $log->entries);
-        self::assertSame([], $log->days);
+        self::assertSame([], $log->periods);
         self::assertNull($log->missing);
         self::assertFalse($log->badGrep);
     }
@@ -60,11 +60,19 @@ final class NodeLogTest extends TestCase
             [
                 new NodeLog('2', 'exception', missing: '/app/var/log/exception.log'),
                 new NodeLog('2', 'system', [new LogEntry('2', 'system', 'T1', ['one'])], 1),
-                new NodeLog('2', 'cron', matched: 3, days: ['2026-12-14' => 1, '2026-12-15' => 2]),
+                new NodeLog('2', 'cron', matched: 3, periods: ['2026-12-14' => 1, '2026-12-15' => 2]),
             ],
             NodeLog::readAll('2', $printed),
         );
         self::assertSame([], NodeLog::readAll('2', ''));
+    }
+
+    public function testEachPeriodsCountIsANumberNoneWhenItLacksOne(): void
+    {
+        self::assertSame(
+            ['2026-12-15T09' => 2, '2026-12-15T10' => 0],
+            NodeLog::read('1', 'cron', "\0352\n\0302026-12-15T09\t2\n\0302026-12-15T10\n")->periods,
+        );
     }
 
     public function testAGrepTheNodeCannotCompileIsAllItSays(): void

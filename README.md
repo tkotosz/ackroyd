@@ -67,7 +67,7 @@ and branch.
 | `cloud:fastly:acl:add` | write | Adds an IP or range to an edge ACL (`--comment` kept with it), live at once without a new version; nothing when it is already there; a warning when the VCL never checks that ACL |
 | `cloud:fastly:acl:remove` | write | Removes the entry of exactly that IP or range from an edge ACL, live at once |
 | `cloud:db:query` | read | One read-only statement on the replica (else the primary; `--primary` for rows written a moment ago), its rows as a table (see "Database safety"): `--rows` the `LIMIT` added when it has none, `--seconds` its time limit; `-` as the statement reads it from the standard input |
-| `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log, several, or every Magento one when none is named, filtered on the server (`--grep`, `--since`, `--level`), rotated files included; `--count` per day; `--follow` (`-f`) until Ctrl+C |
+| `cloud:logs` | read | Logs from every node at once, merged by time, each line prefixed with its node; one log, several, or every Magento one when none is named, filtered on the server (`--grep`, `--since`, `--until`, `--level`), rotated files included; `--count` per day, hour or minute; `--follow` (`-f`) until Ctrl+C |
 | `cloud:logs:list` | read | The logs every node has, named as `cloud:logs` takes them: size, last change, rotated files |
 | `cloud:logs:report` | read | An error report from whichever node has it: message, fields and trace |
 | `mesh:logs` | read | Summarize failed source calls, errors and operations in the last 30 minutes. Use `--since` and `--until` within the last 30 days, or `--requests` for individual failures. Logs stay in memory |

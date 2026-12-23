@@ -8,13 +8,15 @@ use Tkotosz\NoThrow\NoThrow;
 
 /**
  * What one node gave for one log: its entries (the last ones that matched), how many matched,
- * with `--count` how many a day, the file it lacks; or that its awk can't compile `--grep`.
+ * with `--count` how many a period (day, hour or minute), the file it lacks; or that its awk
+ * can't compile `--grep`.
  */
 final readonly class NodeLog
 {
     /**
      * @param list<LogEntry> $entries
-     * @param array<string, int> $days entries that matched by day (`YYYY-MM-DD`, empty for no time)
+     * @param array<string, int> $periods entries that matched by period (`YYYY-MM-DD`, `YYYY-MM-DDTHH` or
+     *     `YYYY-MM-DDTHH:MM`, empty for no time)
      */
     #[NoThrow]
     public function __construct(
@@ -24,7 +26,7 @@ final readonly class NodeLog
         public int $matched = 0,
         public ?string $missing = null,
         public bool $badGrep = false,
-        public array $days = [],
+        public array $periods = [],
     ) {
     }
 
@@ -67,7 +69,7 @@ final readonly class NodeLog
     {
         $entries = [];
         $matched = 0;
-        $days = [];
+        $periods = [];
         $time = null;
         $first = '';
         $rest = [];
@@ -79,9 +81,9 @@ final readonly class NodeLog
                 $matched = (int) substr($line, 1);
                 continue;
             }
-            if (str_starts_with($line, LogScript::DAY)) {
+            if (str_starts_with($line, LogScript::PERIOD)) {
                 $parts = explode("\t", substr($line, 1), 2);
-                $days[$parts[0]] = (int) ($parts[1] ?? 0);
+                $periods[$parts[0]] = (int) ($parts[1] ?? 0);
                 continue;
             }
             if (str_starts_with($line, LogScript::ENTRY)) {
@@ -102,7 +104,7 @@ final readonly class NodeLog
             $entries[] = self::entry($node, $log, $time, $first, $rest);
         }
 
-        return new self($node, $log, $entries, $matched, days: $days);
+        return new self($node, $log, $entries, $matched, periods: $periods);
     }
 
     /**

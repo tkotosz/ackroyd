@@ -10,7 +10,8 @@ use Tkotosz\NoThrow\NoThrow;
 
 /**
  * `cloud:logs [<log>...] [-p <project>] [-e <environment>] [-I <instance>] [--grep <regex>]
- * [--since <time>] [--level <level>] [--lines <n>] [--count] [--follow]`; no log: every Magento log
+ * [--since <time>] [--until <time>] [--level <level>] [--lines <n>] [--count [--per <period>]] [--follow]`;
+ * no log: every Magento log
  */
 final readonly class ShowLogsInput
 {
@@ -34,12 +35,16 @@ final readonly class ShowLogsInput
         public ?string $grep = null,
         #[Option('Only entries since this time, UTC (2026-12-14 08:00) or this long ago (90m, 2h, 1d)')]
         public ?string $since = null,
+        #[Option('Only entries up to this time, UTC (2026-12-14 08:30) or this long ago (90m, 2h, 1d)')]
+        public ?string $until = null,
         #[Option('Only entries of this level and above (debug, info, notice, warning, error, critical, …)')]
         public ?string $level = null,
         #[Option('How many entries: the last ones, of every node and log together')]
         public int $lines = 100,
         #[Option('Print how many entries matched a day instead of the entries (--since reaches back further)')]
         public bool $count = false,
+        #[Option('With --count: how many matched a day, an hour or a minute (day, hour, minute)')]
+        public ?string $per = null,
         #[Option('Keep printing new entries until Ctrl+C', shortcut: 'f')]
         public bool $follow = false,
     ) {

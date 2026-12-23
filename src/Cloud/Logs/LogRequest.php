@@ -9,8 +9,8 @@ use Tkotosz\NoThrow\NoThrow;
 
 /**
  * What to read, checked: the logs (none: every Magento log, each node's own), where, the filters
- * (`since` as `YYYY-MM-DDTHH:MM:SS`, UTC), how many entries, whether to count them a day instead,
- * and whether to follow them after (only named logs).
+ * (`since` and `until` as `YYYY-MM-DDTHH:MM:SS`, UTC), how many entries, whether to count them
+ * instead (`per` day, hour or minute), and whether to follow them after (only named logs).
  */
 final readonly class LogRequest
 {
@@ -25,6 +25,8 @@ final readonly class LogRequest
         public int $lines,
         public bool $follow = false,
         public bool $count = false,
+        public ?string $until = null,
+        public string $per = 'day',
     ) {
     }
 

@@ -20,17 +20,18 @@ use Turnout\Pipeline\Pipeline;
  * `platform/<name>`, or .log files under var/log/ or /var/log/ (nothing else: never
  * app/etc/env.php); every Magento log when none is named. From every node at once, merged by time,
  * each line prefixed with its node (and its log, when more than one is read). Lines are grouped
- * into entries (a stack trace stays with its message); `--grep`, `--since` and `--level` filter
- * whole entries on the server; rotated and .gz files are read when `--since` reaches back into
- * them; `--lines` keeps the last ones; `--count` gives how many matched a day instead; `--follow`
- * then prints every node's new entries of the named logs as they come, until Ctrl+C.
+ * into entries (a stack trace stays with its message); `--grep`, `--since`, `--until` and `--level`
+ * filter whole entries on the server; rotated and .gz files are read when `--since` reaches back into
+ * them; `--lines` keeps the last ones; `--count` gives how many matched a day instead (an hour, a
+ * minute: `--per`); `--follow` then prints every node's new entries of the named logs as they
+ * come, until Ctrl+C.
  *
  * @implements AnswersQuestions<ShowLogsInput>
  */
 #[Command(
     'cloud:logs',
     'Prints logs (every Magento one when none is named) from every node, merged by time, each line prefixed '
-    . 'with its node; --count a day, --follow',
+    . 'with its node; --count a day, an hour or a minute, --follow',
     tags: [Kind::Read],
 )]
 final readonly class ShowLogsCommand implements AnswersQuestions
