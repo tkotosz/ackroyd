@@ -17,16 +17,29 @@ use ValueError;
  */
 final readonly class Deploy
 {
-    /** The activities that build or deploy an environment: a variable changed redeploys it too. */
+    /**
+     * The activities that build or deploy an environment: its code, its variables, domains, routes,
+     * resources and settings changed (all of them redeploy it), and what an environment set to
+     * deploy by hand had waiting (`environment.deploy`).
+     */
     public const array TYPES = [
         'environment.push',
         'environment.redeploy',
+        'environment.deploy',
         'environment.merge',
+        'environment.merge-pr',
+        'environment.source-operation',
         'environment.synchronize',
+        'environment.initialize',
         'environment.activate',
         'environment.branch',
         'environment.restore',
         'environment.variable.%',
+        'environment.domain.%',
+        'environment.route.%',
+        'environment.resources.update',
+        'environment.subscription.update',
+        'environment.update.%',
     ];
 
     #[NoThrow]
@@ -42,7 +55,12 @@ final readonly class Deploy
     ) {
     }
 
-    /** @param array<string, string> $activity an activity's columns, as MagentoCloud::activities() names them */
+    /**
+     * A state as the API names it (`in_progress`), as `activity:get` gives it: `activity:list`
+     * writes `in progress`.
+     *
+     * @param array<string, string> $activity an activity's columns, as MagentoCloud::activities() names them
+     */
     #[NoThrow]
     public static function of(array $activity): self
     {
@@ -53,7 +71,7 @@ final readonly class Deploy
             self::time($activity['created'] ?? ''),
             self::time($activity['completed'] ?? ''),
             self::type($activity['type'] ?? ''),
-            $state === 'complete' ? $activity['result'] ?? '' : $state,
+            $state === 'complete' ? $activity['result'] ?? '' : str_replace(' ', '_', $state),
             self::seconds($activity['time_build'] ?? ''),
             self::seconds($activity['time_deploy'] ?? ''),
             $activity['description'] ?? '',

@@ -100,6 +100,13 @@ final class DeploysCommandsTest extends TestCase
         );
     }
 
+    public function testTheMostThatCanBeListedDoesNotSayTheLimitShowsMore(): void
+    {
+        $most = $this->deploys(new ListDeploysInput(environment: 'many', limit: 100));
+        self::assertInstanceOf(Outcome::class, $most);
+        self::assertSame(['100 deploys, ' . self::LISTED, 'Only the latest 100.'], $most->messages[0]->lines);
+    }
+
     public function testAnEnvironmentWithoutDeploysSaysSo(): void
     {
         self::assertEquals(

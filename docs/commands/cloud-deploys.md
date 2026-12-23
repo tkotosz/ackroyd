@@ -23,9 +23,11 @@ ackroyd cloud:deploys:log ID -e staging
 
 ## Read the results
 
-A deploy is every activity that builds or deploys the environment: a push, a redeploy, a merge,
-a synchronization, an activation or a branch, a restore, and a variable change (which redeploys
-it). Backups, crons and other activities are left out.
+A deploy is an activity that builds or deploys the environment: a push, a redeploy, a merge, a
+source operation, a synchronization, an activation or a branch, a restore, and a change that
+redeploys it (a variable, a domain, a route, its resources, plan or settings). On an environment
+set to deploy manually, a change is listed when it is made, and the `deploy` that applies it on
+its own. Backups, crons and other activities are left out.
 
 `started` and `finished` are in UTC. `result` is `success` or `failure`, or the state of a deploy
 that hasn't finished (`in_progress`, `pending`). `build` and `deploy` are how long each phase took;

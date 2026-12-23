@@ -191,8 +191,11 @@ if (($args[0] ?? '') === 'ssh' && in_array('--pipe', $args, true)) {
 }
 
 // the activity types of a deploy, as Ackroyd asks for them
-$types = 'environment.push,environment.redeploy,environment.merge,environment.synchronize,environment.activate,'
-    . 'environment.branch,environment.restore,environment.variable.%';
+$types = 'environment.push,environment.redeploy,environment.deploy,environment.merge,environment.merge-pr,'
+    . 'environment.source-operation,environment.synchronize,environment.initialize,environment.activate,'
+    . 'environment.branch,environment.restore,environment.variable.%,environment.domain.%,'
+    . 'environment.route.%,environment.resources.update,environment.subscription.update,'
+    . 'environment.update.%';
 if (($args[0] ?? '') === 'activity:list') {
     // the deploys of an environment, the latest first, as Ackroyd asks for them; none on "nodeploys"
     $columns = 'id,created,completed,type,state,result,time_build,time_deploy,description';
@@ -212,7 +215,7 @@ if (($args[0] ?? '') === 'activity:list') {
             ),
         ],
         default => [
-            ['running1', '2026-12-15T10:30:00+00:00', '', 'environment.push', 'in_progress', '', '12.4', '', 'Made Up pushed to Staging'],
+            ['running1', '2026-12-15T10:30:00+00:00', '', 'environment.push', 'in progress', '', '12.4', '', 'Made Up pushed to Staging'],
             ['failed01', '2026-12-15T10:00:00+00:00', '2026-12-15T10:00:30+00:00', 'environment.push', 'complete', 'failure', '24.267', '', 'Made Up pushed to Staging'],
             ['variable1', '2026-12-14T09:00:00+01:00', '2026-12-14T09:01:00+01:00', 'environment.variable.update', 'complete', 'success', '0.6', "33.5", "Made Up updated variable\nenv:MADE_UP, \"quoted\" of environment\nStaging"],
             ['pushed01', '2026-12-13T08:00:00+00:00', '2026-12-13T08:10:00+00:00', 'environment.push', 'complete', 'success', '488.647', '109.5', 'Made Up pushed to Staging'],
@@ -220,6 +223,10 @@ if (($args[0] ?? '') === 'activity:list') {
     };
     if ($option('--result') !== null) {
         $deploys = array_values(array_filter($deploys, static fn (array $deploy): bool => $deploy[5] === $option('--result')));
+    }
+    if ($deploys === []) {
+        fwrite(STDERR, "No activities found\n");
+        exit(1);
     }
     $quoted = static fn (string $value): string => preg_match('/[",\n]/', $value) === 1
         ? '"' . str_replace('"', '""', $value) . '"'
@@ -266,7 +273,7 @@ if (($args[0] ?? '') === 'activity:get') {
         default => null,
     };
     if ($properties === null) {
-        fwrite(STDERR, $box('InvalidArgumentException', "Activity not found: \"$id\""));
+        fwrite(STDERR, "Activity not found: $id\n");
         exit(1);
     }
     [$type, $state, $result, $reason, $created, $completed, $parameterLines] = $properties;

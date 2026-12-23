@@ -175,7 +175,8 @@ final readonly class MagentoCloud
      * An environment's activities of the given types, the latest first (`activity:list`): each one
      * its columns, named as `activity:list` names them (ACTIVITY_COLUMNS); a value it wrapped over
      * lines joined again with spaces. Only those with that result (`success`, `failure`) when one
-     * is given. Activities are the environment's: the target's instance is left out.
+     * is given. None is an empty list, where `activity:list` fails saying "No activities found".
+     * Activities are the environment's: the target's instance is left out.
      *
      * @param list<string> $types `environment.push`, or with a wildcard `environment.variable.%`
      * @return list<array<string, string>>|CloudCallFailed|ToolMissing
@@ -202,6 +203,9 @@ final readonly class MagentoCloud
             '--no-interaction',
             ...$environment->options(),
         ]);
+        if ($ran instanceof CloudCallFailed && str_contains($ran->said, 'No activities found')) {
+            return [];
+        }
         if (!is_string($ran)) {
             return $ran;
         }

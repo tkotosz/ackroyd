@@ -37,7 +37,9 @@ final readonly class ShowDeploys
                 . 'cloud:deploys:log <id> shows one\'s log.',
             ];
         if (count($rows) === $found->limit) {
-            $notes[] = "Only the latest $found->limit: --limit (at most " . FindDeploys::MOST . ') shows more.';
+            $notes[] = $found->limit < FindDeploys::MOST
+                ? "Only the latest $found->limit: --limit (at most " . FindDeploys::MOST . ') shows more.'
+                : "Only the latest $found->limit.";
         }
 
         return Outcome::table(Table::of($rows, self::COLUMNS))->with(Tone::Note, ...$notes);
