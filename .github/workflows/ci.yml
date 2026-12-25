@@ -41,6 +41,14 @@ jobs:
       - name: Validate composer.json
         run: composer validate --strict
 
+      # what Composer downloads, kept between runs: GitHub refuses downloads when there are too many
+      - name: Keep Composer's downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
       # the versions composer.lock names: what the phar is built from
       - name: Install dependencies
         # GitHub refuses a download now and then (HTTP 429), so a failed install is tried again;
@@ -80,6 +88,14 @@ jobs:
           coverage: none
           ini-values: phar.readonly=0
           tools: composer:v2, box:4.7.1
+
+      # kept between runs, as above
+      - name: Keep Composer's downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
 
       - name: Install dependencies
         # tried again, as above
@@ -122,6 +138,14 @@ jobs:
           extensions: pdo_mysql
           tools: composer:v2
 
+      # kept between runs, as above
+      - name: Keep Composer's downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
       - name: Install dependencies
         # tried again, as above
         run: |
@@ -145,6 +169,14 @@ jobs:
           php-version: '8.4'
           coverage: none
           tools: composer:v2
+
+      # kept between runs, as above
+      - name: Keep Composer's downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
 
       - name: Install dependencies
         # tried again, as above
@@ -172,6 +204,14 @@ jobs:
           php-version: '8.4'
           coverage: pcov
           tools: composer:v2, infection
+
+      # kept between runs, as above
+      - name: Keep Composer's downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
 
       - name: Install dependencies
         # tried again, as above
