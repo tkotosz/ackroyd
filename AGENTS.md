@@ -48,8 +48,7 @@ write to, its user with every privilege on it, as on an environment: `docker run
 127.0.0.1:3306:3306 -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE=db -e MARIADB_USER=user
 -e MARIADB_PASSWORD=password mariadb:11.8`; never a real environment's. CI runs all of it on PHP
 8.4 and 8.5 (MariaDB on 8.4); mutation
-testing on PHP 8.4, in a pull request on the lines it changes only, on `main` on all the code (an
-escaped mutant there is fixed in a pull request of its own).
+testing on PHP 8.4, only in a pull request and only on the lines it changes.
 
 ## Rules
 
